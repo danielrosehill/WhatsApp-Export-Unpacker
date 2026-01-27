@@ -63,16 +63,29 @@ This tool provides a local web interface for processing WhatsApp chat export ZIP
 
 ## Features
 
-- **Web-Based Interface** — Drag-and-drop file upload with interactive options
+- **Web-Based Interface** — WhatsApp-themed drag-and-drop UI with a gradient background matching WhatsApp's signature green
+- **Interactive Statistics** — Grid display showing message counts, participant counts, voice messages, videos, and images at a glance
 - **Archive Extraction** — Unpacks WhatsApp export ZIP files and organizes contents
-- **Chat Parsing** — Identifies participants, timestamps, and message types
+- **Chat Parsing** — Identifies participants, timestamps, and message types with date range detection
 - **Voice Transcription** — Transcribes audio messages using OpenAI Whisper API
-- **Video Transcription** — Extracts and transcribes audio from videos
-- **Participant Anonymization** — Replace real names with aliases or custom names
+- **Video Transcription** — Extracts and transcribes audio from video files
+- **Participant Anonymization** — Multiple alias styles (Human Names, Generic, Codenames) plus custom name support
 - **PDF Generation** — Creates formatted PDF documents via Typst
 - **HTML Viewer** — Produces a static HTML page that simulates the WhatsApp interface
+- **Live Preview** — Inline HTML preview directly in the results page
 
 ## Screenshots
+
+### Web Interface
+
+The web UI features a WhatsApp-themed design with:
+- Green gradient header matching WhatsApp's signature colors
+- Card-based layout for each processing step
+- Drag-and-drop upload zone with visual feedback
+- Interactive statistics grid with message, participant, and media counts
+- Participant anonymization table with alias style selector
+- Progress bar during processing
+- Inline HTML preview for generated chat viewers
 
 ### Constructed Chat (Text Output)
 The reconstructed chat file with voice message transcriptions inserted inline:
@@ -177,19 +190,35 @@ Then open http://127.0.0.1:5000 in your browser.
 
 ### Using the Web Interface
 
-1. **Upload** — Drag and drop your WhatsApp export ZIP file onto the upload zone, or click to browse
-2. **Review** — See chat statistics including message counts, media counts, and date range
-3. **Configure Options**:
-   - Enable/disable voice message transcription
-   - Enable/disable video transcription
-   - Generate PDF output
-   - Generate HTML viewer
-4. **Anonymize Participants** — For each participant, choose:
-   - **Keep** — Use original name
-   - **Random** — Generate a random alias (Alice, Bob, etc.)
+1. **Upload** — Drag and drop your WhatsApp export ZIP file onto the upload zone (or click to browse). The zone features a WhatsApp-themed green gradient with visual feedback during upload.
+
+2. **Review Statistics** — After upload, a statistics grid displays:
+   - Total messages
+   - Number of participants
+   - Voice message count
+   - Video count
+   - Image count
+   - Date range (first to last message)
+
+3. **Configure Processing Options**:
+   - **Transcribe Voice Messages** — Convert `.opus` audio to text via OpenAI Whisper (enabled by default)
+   - **Transcribe Videos** — Extract and transcribe audio from video files
+   - **Generate PDF** — Create a formatted PDF document via Typst (enabled by default)
+   - **Generate HTML Viewer** — Create an interactive chat viewer (enabled by default)
+
+4. **Anonymize Participants** — A table displays each participant with their message count. For each:
+   - **Keep** — Use their original name
+   - **Random** — Generate an alias from the selected style
    - **Custom** — Enter your own replacement name
-5. **Process** — Click "Process Export" to generate outputs
-6. **Download** — Download generated files or preview the HTML viewer inline
+
+   Choose an **Alias Style** from the dropdown:
+   - **Human Names** — Alice, Bob, Carol, etc.
+   - **Generic** — Participant A, Participant B, etc.
+   - **Codenames** — Alpha, Bravo, Charlie, etc.
+
+5. **Process** — Click "Process Export" to generate outputs. A progress bar shows processing status.
+
+6. **Results** — View generated files with download buttons. If HTML was generated, an inline preview displays the chat viewer directly in the browser. Click "Process Another Export" to start over.
 
 ## Output Structure
 
@@ -211,21 +240,19 @@ output/
 
 ## How It Works
 
-1. **Upload** — The ZIP file is uploaded and parsed to detect participants and media
+1. **Upload & Parse** — The ZIP file is uploaded, extracted, and parsed to detect participants, messages, and media. Statistics are calculated and displayed in a grid.
 
-2. **Extraction** — Files are unpacked and categorized by type (voice, image, video, other)
+2. **Configuration** — Select processing options (transcription, PDF, HTML) and configure participant anonymization with your preferred alias style.
 
-3. **Summary** — Chat statistics are displayed showing message counts, participant statistics, date range, and media inventory
+3. **Processing** — The backend processes the export:
+   - Voice messages (`.opus` files) are converted and transcribed via OpenAI Whisper
+   - Videos are optionally transcribed by extracting their audio
+   - Participant names are replaced with aliases if configured
+   - A consolidated chat file is generated with transcriptions inserted inline
+   - A Typst source file is created and compiled to PDF (if enabled)
+   - An interactive HTML page simulating the WhatsApp interface is generated (if enabled)
 
-4. **Anonymization** — If configured, participant names are replaced with aliases throughout all outputs
-
-5. **Transcription** — Voice messages (`.opus` files) are converted and transcribed using OpenAI's Whisper API. Videos can also be transcribed by extracting their audio.
-
-6. **Reconstruction** — A consolidated chat file is generated with transcriptions inserted inline
-
-7. **PDF Generation** — A Typst source file is created and compiled to PDF
-
-8. **HTML Generation** — An interactive HTML page is generated that simulates the WhatsApp interface
+4. **Results** — Generated files are listed with download buttons. HTML output includes an inline preview iframe showing the reconstructed chat.
 
 ## Dependencies
 
@@ -312,6 +339,10 @@ The HTML viewer uses relative paths to the `extracted/` directory. When download
 ### Port 5000 already in use
 
 If another application is using port 5000, you can modify `app.py` to use a different port, or stop the conflicting application.
+
+## Disclaimer
+
+This project is not affiliated with, endorsed by, or connected to WhatsApp LLC or Meta Platforms, Inc. WhatsApp is a registered trademark of WhatsApp LLC. This is an independent tool that processes WhatsApp's standard export format.
 
 ## License
 
