@@ -23,11 +23,11 @@ Before using this tool, you need to export a chat from WhatsApp:
 
 | Step 1 | Step 2 | Step 3 |
 |--------|--------|--------|
-| ![Step 1](how-to/1.png) | ![Step 2](how-to/2.png) | ![Step 3](how-to/3.png) |
+| ![Step 1](screenshots/how-to/1.png) | ![Step 2](screenshots/how-to/2.png) | ![Step 3](screenshots/how-to/3.png) |
 
 | Step 4 | Step 5 |
 |--------|--------|
-| ![Step 4](how-to/4.png) | ![Step 5](how-to/5.png) |
+| ![Step 4](screenshots/how-to/4.png) | ![Step 5](screenshots/how-to/5.png) |
 
 </details>
 
@@ -76,35 +76,45 @@ This tool provides a local web interface for processing WhatsApp chat export ZIP
 
 ## Screenshots
 
-### Web Interface
+### Web Interface Workflow
 
-The web UI features a WhatsApp-themed design with:
-- Green gradient header matching WhatsApp's signature colors
-- Card-based layout for each processing step
-- Drag-and-drop upload zone with visual feedback
-- Interactive statistics grid with message, participant, and media counts
-- Participant anonymization table with alias style selector
-- Progress bar during processing
-- Inline HTML preview for generated chat viewers
+**Step 1: Upload & Statistics**
 
-### Constructed Chat (Text Output)
-The reconstructed chat file with voice message transcriptions inserted inline:
+After uploading, view chat statistics and configure processing options:
 
-![Constructed Chat](screenshots/constructed-chat.png)
+![Statistics and Options](screenshots/webui/1.png)
 
-### HTML Chat Viewer
-An interactive HTML page simulating the WhatsApp interface with embedded media and transcriptions:
+**Step 2: Anonymize Participants**
 
-![HTML Viewer](screenshots/html-1.png)
+Choose how to display each participant - keep original, random alias, or custom name:
 
-Voice message transcriptions appear below the audio player, generated via Whisper API:
+![Anonymization](screenshots/webui/2.png)
 
-![HTML Viewer with Transcription](screenshots/html-2.png)
+![Custom Name](screenshots/webui/3.png)
 
-### PDF Output
-A formatted PDF document suitable for archival and presentation:
+**Step 3: Processing**
 
-![PDF Output](screenshots/pdf.png)
+![Processing](screenshots/webui/4.png)
+
+**Step 4: Results**
+
+Download generated files including PDF, HTML viewer, and chat reconstruction:
+
+![Results](screenshots/webui/5.png)
+
+**Step 5: HTML Viewer with Transcriptions**
+
+The HTML viewer shows voice messages with automatic Whisper transcriptions:
+
+![HTML Viewer](screenshots/webui/6.png)
+
+### CLI Version Screenshots
+
+For reference, the CLI version produces similar outputs:
+
+| Constructed Chat | HTML Viewer | PDF Output |
+|-----------------|-------------|------------|
+| ![Constructed Chat](screenshots/cli-version/constructed-chat.png) | ![HTML Viewer](screenshots/cli-version/html-1.png) | ![PDF](screenshots/cli-version/pdf.png) |
 
 ## Installation
 

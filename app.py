@@ -18,16 +18,19 @@ from processor import (
     ALIAS_POOLS,
     apply_anonymization,
     extract_whatsapp_export,
+    generate_audio_index,
     generate_constructed_chat,
     generate_html_chat,
     generate_participants_json,
     generate_pdf,
     generate_random_alias,
+    generate_transcriptions_json,
     generate_typst_file,
     get_chat_statistics,
     transcribe_all_videos,
     transcribe_all_voice_messages,
 )
+from library import ExportLibrary
 
 load_dotenv()
 
@@ -36,6 +39,9 @@ app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # 500MB max
 
 # Store processing state in memory (for single-user local use)
 processing_jobs = {}
+
+# Initialize export library
+export_library = ExportLibrary()
 
 
 def get_upload_dir():
@@ -125,6 +131,7 @@ def process():
     generate_pdf_output = data.get('generate_pdf', False)
     generate_html = data.get('generate_html', True)
     anonymization = data.get('anonymization', {})
+    save_to_library = data.get('save_to_library', False)
 
     # Apply anonymization
     if anonymization:
@@ -179,6 +186,22 @@ def process():
             'type': 'json'
         })
 
+        # Generate audio index
+        generate_audio_index(export, analysis_dir / "audio-index.json")
+        generated_files.append({
+            'name': 'audio-index.json',
+            'path': 'analysis/audio-index.json',
+            'type': 'json'
+        })
+
+        # Generate transcriptions JSON
+        generate_transcriptions_json(export, analysis_dir / "transcriptions.json")
+        generated_files.append({
+            'name': 'transcriptions.json',
+            'path': 'analysis/transcriptions.json',
+            'type': 'json'
+        })
+
         # Generate constructed chat
         generate_constructed_chat(export, elements_dir / "constructed-chat.txt")
         generated_files.append({
@@ -216,9 +239,28 @@ def process():
                 'preview': True
             })
 
+        # Save to library if requested
+        library_slug = None
+        if save_to_library and export_library.is_enabled():
+            stats = job.get('stats', {})
+            options_used = {
+                'transcribe_voice': transcribe_voice,
+                'transcribe_videos': transcribe_videos,
+                'generate_pdf': generate_pdf_output,
+                'generate_html': generate_html,
+            }
+            library_slug = export_library.save_export(
+                job_id=job_id,
+                chat_name=export.chat_name,
+                source_dir=output_dir.parent,
+                options=options_used,
+                stats=stats,
+            )
+
         return jsonify({
             'success': True,
             'files': generated_files,
+            'library_slug': library_slug,
         })
 
     except Exception as e:
@@ -289,6 +331,200 @@ def cleanup(job_id):
         del processing_jobs[job_id]
 
     return jsonify({'success': True})
+
+
+# ============================================================================
+# Library API Routes
+# ============================================================================
+
+@app.route('/api/config', methods=['GET', 'POST'])
+def api_config():
+    """Get or set library configuration."""
+    if request.method == 'GET':
+        return jsonify({
+            'library_enabled': export_library.is_enabled(),
+            'library_path': str(export_library.base_path),
+            'library_stats': export_library.get_library_stats(),
+        })
+    else:
+        # POST - update config (limited to runtime for now)
+        data = request.get_json()
+        # Note: Persistent config changes would require modifying .env
+        return jsonify({
+            'success': True,
+            'message': 'Runtime config updated. Edit .env for persistent changes.',
+        })
+
+
+@app.route('/api/library', methods=['GET'])
+def api_library_list():
+    """List all exports in the library."""
+    if not export_library.is_enabled():
+        return jsonify({'error': 'Library feature is disabled'}), 400
+
+    exports = export_library.list_exports()
+    return jsonify({
+        'exports': exports,
+        'count': len(exports),
+    })
+
+
+@app.route('/api/library/<slug>', methods=['GET', 'DELETE'])
+def api_library_export(slug):
+    """Get or delete a specific export."""
+    if not export_library.is_enabled():
+        return jsonify({'error': 'Library feature is disabled'}), 400
+
+    if request.method == 'GET':
+        export = export_library.get_export(slug)
+        if not export:
+            return jsonify({'error': 'Export not found'}), 404
+        return jsonify(export)
+
+    else:  # DELETE
+        if export_library.delete_export(slug):
+            return jsonify({'success': True})
+        return jsonify({'error': 'Export not found'}), 404
+
+
+@app.route('/api/library/<slug>/open', methods=['POST'])
+def api_library_open(slug):
+    """Load an export from the library for viewing."""
+    if not export_library.is_enabled():
+        return jsonify({'error': 'Library feature is disabled'}), 400
+
+    export = export_library.get_export(slug)
+    if not export:
+        return jsonify({'error': 'Export not found'}), 404
+
+    export_path = export_library.get_export_path(slug)
+    if not export_path:
+        return jsonify({'error': 'Export files not found'}), 404
+
+    # Check for HTML file
+    html_path = export_path / "elements" / "chat.html"
+    has_html = html_path.exists()
+
+    # Build file list
+    files = []
+    elements_dir = export_path / "elements"
+    if elements_dir.exists():
+        for f in elements_dir.iterdir():
+            if f.is_file():
+                file_type = f.suffix.lstrip('.') or 'file'
+                if file_type == 'txt':
+                    file_type = 'text'
+                files.append({
+                    'name': f.name,
+                    'path': f'elements/{f.name}',
+                    'type': file_type,
+                    'preview': f.name == 'chat.html',
+                })
+
+    analysis_dir = export_path / "analysis"
+    if analysis_dir.exists():
+        for f in analysis_dir.iterdir():
+            if f.is_file():
+                files.append({
+                    'name': f.name,
+                    'path': f'analysis/{f.name}',
+                    'type': 'json',
+                })
+
+    return jsonify({
+        'success': True,
+        'slug': slug,
+        'export': export,
+        'files': files,
+        'has_html': has_html,
+    })
+
+
+@app.route('/api/library/<slug>/media/<path:filename>')
+def api_library_media(slug, filename):
+    """Serve media files from a library export."""
+    if not export_library.is_enabled():
+        return "Library feature is disabled", 400
+
+    export_path = export_library.get_export_path(slug)
+    if not export_path:
+        return "Export not found", 404
+
+    media_dir = export_path / "extracted"
+    return send_from_directory(media_dir, filename)
+
+
+@app.route('/api/library/<slug>/file/<path:filepath>')
+def api_library_file(slug, filepath):
+    """Serve any file from a library export."""
+    if not export_library.is_enabled():
+        return "Library feature is disabled", 400
+
+    export_path = export_library.get_export_path(slug)
+    if not export_path:
+        return "Export not found", 404
+
+    return send_from_directory(export_path, filepath)
+
+
+@app.route('/api/library/<slug>/html')
+def api_library_html(slug):
+    """Serve the HTML viewer for a library export."""
+    if not export_library.is_enabled():
+        return "Library feature is disabled", 400
+
+    export_path = export_library.get_export_path(slug)
+    if not export_path:
+        return "Export not found", 404
+
+    html_path = export_path / "elements" / "chat.html"
+    if not html_path.exists():
+        return "HTML viewer not found", 404
+
+    return send_file(html_path)
+
+
+@app.route('/api/library/<slug>/audio')
+def api_library_audio(slug):
+    """Get audio index for a library export."""
+    if not export_library.is_enabled():
+        return jsonify({'error': 'Library feature is disabled'}), 400
+
+    audio_index = export_library.get_audio_index(slug)
+    return jsonify({
+        'audio_files': audio_index,
+        'count': len(audio_index),
+    })
+
+
+@app.route('/api/library/<slug>/transcriptions')
+def api_library_transcriptions(slug):
+    """Get all transcriptions for a library export."""
+    if not export_library.is_enabled():
+        return jsonify({'error': 'Library feature is disabled'}), 400
+
+    transcriptions = export_library.get_transcriptions(slug)
+    return jsonify({
+        'transcriptions': transcriptions,
+        'count': len(transcriptions),
+    })
+
+
+@app.route('/api/library/<slug>/download/<path:filepath>')
+def api_library_download(slug, filepath):
+    """Download a file from a library export."""
+    if not export_library.is_enabled():
+        return "Library feature is disabled", 400
+
+    export_path = export_library.get_export_path(slug)
+    if not export_path:
+        return "Export not found", 404
+
+    file_path = export_path / filepath
+    if not file_path.exists():
+        return "File not found", 404
+
+    return send_file(file_path, as_attachment=True)
 
 
 if __name__ == '__main__':

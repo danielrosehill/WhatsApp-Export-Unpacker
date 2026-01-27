@@ -37,7 +37,7 @@
         header {
             text-align: center;
             color: white;
-            margin-bottom: 30px;
+            margin-bottom: 20px;
         }
 
         header h1 {
@@ -58,6 +58,35 @@
             margin-top: 10px;
         }
 
+        /* Navigation */
+        .nav-bar {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .nav-btn {
+            padding: 10px 20px;
+            border: 2px solid white;
+            border-radius: 25px;
+            background: transparent;
+            color: white;
+            font-size: 0.95em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255,255,255,0.1);
+        }
+
+        .nav-btn.active {
+            background: white;
+            color: var(--whatsapp-green);
+        }
+
         .card {
             background: var(--card-bg);
             border-radius: 12px;
@@ -71,6 +100,9 @@
             color: white;
             padding: 15px 20px;
             font-weight: 500;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
         }
 
         .card-body {
@@ -284,6 +316,20 @@
             background: #e8e8e8;
         }
 
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 0.85em;
+        }
+
         .action-bar {
             display: flex;
             justify-content: center;
@@ -350,12 +396,203 @@
             color: var(--text-secondary);
         }
 
+        /* Tabs */
+        .tab-nav {
+            display: flex;
+            border-bottom: 2px solid var(--border-color);
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            padding: 12px 20px;
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-size: 0.95em;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            white-space: nowrap;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--whatsapp-teal);
+        }
+
+        .tab-btn.active {
+            color: var(--whatsapp-green);
+            border-bottom-color: var(--whatsapp-green);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
         .preview-frame {
             width: 100%;
             height: 500px;
             border: 1px solid var(--border-color);
             border-radius: 8px;
-            margin-top: 20px;
+        }
+
+        /* Audio List */
+        .audio-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .audio-item {
+            background: #f9f9f9;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .audio-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .audio-sender {
+            font-weight: 600;
+            color: var(--whatsapp-green);
+        }
+
+        .audio-timestamp {
+            font-size: 0.85em;
+            color: var(--text-secondary);
+        }
+
+        .audio-item audio {
+            width: 100%;
+            margin: 10px 0;
+        }
+
+        .audio-transcription {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            font-style: italic;
+            color: var(--text-primary);
+            margin-top: 10px;
+        }
+
+        .audio-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        /* Transcriptions List */
+        .transcription-controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 200px;
+            padding: 10px 15px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 0.95em;
+        }
+
+        .transcription-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .transcription-item {
+            background: #f9f9f9;
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .transcription-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 0.85em;
+        }
+
+        .transcription-text {
+            color: var(--text-primary);
+            line-height: 1.5;
+        }
+
+        .transcription-type {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            background: var(--whatsapp-light);
+            color: white;
+        }
+
+        /* Library Section */
+        .library-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .library-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+            transition: all 0.2s ease;
+        }
+
+        .library-item:hover {
+            background: #f0f0f0;
+        }
+
+        .library-info {
+            flex: 1;
+        }
+
+        .library-name {
+            font-weight: 600;
+            font-size: 1.1em;
+            color: var(--text-primary);
+            margin-bottom: 5px;
+        }
+
+        .library-meta {
+            font-size: 0.85em;
+            color: var(--text-secondary);
+        }
+
+        .library-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 48px;
+            margin-bottom: 15px;
         }
 
         /* Utilities */
@@ -425,6 +662,11 @@
             font-size: 0.9em;
             color: var(--text-secondary);
         }
+
+        /* Copy button feedback */
+        .btn.copied {
+            background: var(--whatsapp-light);
+        }
     </style>
 </head>
 <body>
@@ -434,6 +676,12 @@
             <p>Extract, transcribe, and reconstruct your chat exports</p>
             <div class="disclaimer">Not affiliated with WhatsApp LLC or Meta Platforms, Inc.</div>
         </header>
+
+        <!-- Navigation -->
+        <div class="nav-bar" id="nav-bar">
+            <button class="nav-btn active" data-view="upload" id="nav-upload">Upload New</button>
+            <button class="nav-btn" data-view="library" id="nav-library">Library</button>
+        </div>
 
         <!-- Upload Section -->
         <div class="card" id="upload-section">
@@ -445,6 +693,22 @@
                     <div class="upload-subtext">or click to browse</div>
                 </div>
                 <input type="file" id="file-input" accept=".zip">
+            </div>
+        </div>
+
+        <!-- Library Section -->
+        <div class="card hidden" id="library-section">
+            <div class="card-header">
+                <span>Export Library</span>
+                <button class="btn btn-sm btn-secondary" onclick="loadLibrary()">Refresh</button>
+            </div>
+            <div class="card-body">
+                <div id="library-content">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">&#128218;</div>
+                        <p>Loading library...</p>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -511,6 +775,13 @@
                             <div class="option-desc">Create an interactive chat viewer</div>
                         </div>
                     </div>
+                    <div class="option-item">
+                        <input type="checkbox" id="opt-save-library">
+                        <div class="option-info">
+                            <div class="option-label">Save to Library</div>
+                            <div class="option-desc">Store this export for future access</div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -565,23 +836,61 @@
             </div>
         </div>
 
-        <!-- Results Section -->
+        <!-- Results Section with Tabs -->
         <div class="card hidden" id="results-section">
-            <div class="card-header">Results</div>
+            <div class="card-header">
+                <span id="results-title">Results</span>
+                <button class="btn btn-sm btn-secondary" id="new-upload-btn">Process Another</button>
+            </div>
             <div class="card-body">
-                <div class="files-list" id="files-list">
-                    <!-- Populated dynamically -->
+                <!-- Tab Navigation -->
+                <div class="tab-nav">
+                    <button class="tab-btn active" data-tab="html">HTML Viewer</button>
+                    <button class="tab-btn" data-tab="audio">Audio Messages</button>
+                    <button class="tab-btn" data-tab="transcriptions">Transcriptions</button>
+                    <button class="tab-btn" data-tab="files">Files</button>
                 </div>
 
-                <div class="mt-20" id="preview-container">
-                    <h3>HTML Preview</h3>
-                    <iframe id="preview-frame" class="preview-frame"></iframe>
+                <!-- HTML Viewer Tab -->
+                <div class="tab-content active" id="tab-html">
+                    <div id="html-preview-container">
+                        <iframe id="preview-frame" class="preview-frame"></iframe>
+                    </div>
+                    <div id="no-html-message" class="empty-state hidden">
+                        <div class="empty-state-icon">&#128196;</div>
+                        <p>HTML viewer was not generated for this export.</p>
+                    </div>
                 </div>
 
-                <div class="action-bar mt-20">
-                    <button class="btn btn-secondary" id="new-upload-btn">
-                        Process Another Export
-                    </button>
+                <!-- Audio Messages Tab -->
+                <div class="tab-content" id="tab-audio">
+                    <div class="audio-list" id="audio-list">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">&#127911;</div>
+                            <p>No audio messages in this export.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Transcriptions Tab -->
+                <div class="tab-content" id="tab-transcriptions">
+                    <div class="transcription-controls">
+                        <input type="text" class="search-input" id="transcription-search" placeholder="Search transcriptions...">
+                        <button class="btn btn-secondary" id="copy-all-transcriptions">Copy All</button>
+                    </div>
+                    <div class="transcription-list" id="transcription-list">
+                        <div class="empty-state">
+                            <div class="empty-state-icon">&#128221;</div>
+                            <p>No transcriptions available.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Files Tab -->
+                <div class="tab-content" id="tab-files">
+                    <div class="files-list" id="files-list">
+                        <!-- Populated dynamically -->
+                    </div>
                 </div>
             </div>
         </div>
@@ -590,11 +899,16 @@
     <script>
         // State
         let currentJobId = null;
+        let currentLibrarySlug = null;
         let participants = [];
         let messageCounts = {};
+        let currentAudioFiles = [];
+        let currentTranscriptions = [];
+        let libraryEnabled = true;
 
         // DOM Elements
         const uploadSection = document.getElementById('upload-section');
+        const librarySection = document.getElementById('library-section');
         const optionsSection = document.getElementById('options-section');
         const anonymizationSection = document.getElementById('anonymization-section');
         const processingSection = document.getElementById('processing-section');
@@ -611,6 +925,303 @@
             'pdf': '&#128459;',
             'html': '&#127760;'
         };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            checkLibraryStatus();
+            setupNavigation();
+            setupTabs();
+        });
+
+        // Check library status
+        async function checkLibraryStatus() {
+            try {
+                const response = await fetch('/api/config');
+                const data = await response.json();
+                libraryEnabled = data.library_enabled;
+
+                if (!libraryEnabled) {
+                    document.getElementById('nav-library').classList.add('hidden');
+                    document.getElementById('opt-save-library').parentElement.classList.add('hidden');
+                }
+            } catch (e) {
+                console.error('Failed to check library status:', e);
+            }
+        }
+
+        // Navigation
+        function setupNavigation() {
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const view = btn.dataset.view;
+                    switchView(view);
+                });
+            });
+        }
+
+        function switchView(view) {
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.nav-btn[data-view="${view}"]`).classList.add('active');
+
+            // Hide all main sections
+            uploadSection.classList.add('hidden');
+            librarySection.classList.add('hidden');
+            optionsSection.classList.add('hidden');
+            anonymizationSection.classList.add('hidden');
+            processingSection.classList.add('hidden');
+            resultsSection.classList.add('hidden');
+
+            if (view === 'upload') {
+                uploadSection.classList.remove('hidden');
+                resetUploadZone();
+            } else if (view === 'library') {
+                librarySection.classList.remove('hidden');
+                loadLibrary();
+            }
+        }
+
+        // Tab navigation
+        function setupTabs() {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const tab = btn.dataset.tab;
+                    switchTab(tab);
+                });
+            });
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.tab-btn[data-tab="${tabId}"]`).classList.add('active');
+
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+        }
+
+        // Library functions
+        async function loadLibrary() {
+            const content = document.getElementById('library-content');
+            content.innerHTML = '<div class="empty-state"><div class="spinner" style="border-color: var(--whatsapp-teal); border-top-color: var(--whatsapp-green); width: 40px; height: 40px; border-width: 3px;"></div><p style="margin-top: 15px;">Loading...</p></div>';
+
+            try {
+                const response = await fetch('/api/library');
+                const data = await response.json();
+
+                if (data.exports && data.exports.length > 0) {
+                    content.innerHTML = '<div class="library-list" id="library-list"></div>';
+                    const list = document.getElementById('library-list');
+
+                    data.exports.forEach(exp => {
+                        const item = document.createElement('div');
+                        item.className = 'library-item';
+                        item.innerHTML = `
+                            <div class="library-info">
+                                <div class="library-name">${escapeHtml(exp.chat_name)}</div>
+                                <div class="library-meta">
+                                    ${exp.message_count || 0} messages &bull;
+                                    ${exp.participant_count || 0} participants &bull;
+                                    ${formatDate(exp.created_at)}
+                                </div>
+                            </div>
+                            <div class="library-actions">
+                                <button class="btn btn-sm btn-primary" onclick="openLibraryExport('${exp.slug}')">Open</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteLibraryExport('${exp.slug}')">Delete</button>
+                            </div>
+                        `;
+                        list.appendChild(item);
+                    });
+                } else {
+                    content.innerHTML = `
+                        <div class="empty-state">
+                            <div class="empty-state-icon">&#128218;</div>
+                            <p>No exports saved yet.</p>
+                            <p class="text-muted" style="margin-top: 10px;">Process an export and enable "Save to Library" to add it here.</p>
+                        </div>
+                    `;
+                }
+            } catch (e) {
+                content.innerHTML = `
+                    <div class="alert alert-error">
+                        Failed to load library: ${e.message}
+                    </div>
+                `;
+            }
+        }
+
+        async function openLibraryExport(slug) {
+            try {
+                const response = await fetch(`/api/library/${slug}/open`, { method: 'POST' });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to open export');
+                }
+
+                currentLibrarySlug = slug;
+                currentJobId = null;
+
+                // Update results title
+                document.getElementById('results-title').textContent = data.export.chat_name || 'Export Viewer';
+
+                // Load files
+                showResults(data.files, true, slug);
+
+                // Load audio and transcriptions
+                loadLibraryAudio(slug);
+                loadLibraryTranscriptions(slug);
+
+                // Show results section
+                librarySection.classList.add('hidden');
+                resultsSection.classList.remove('hidden');
+
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        async function deleteLibraryExport(slug) {
+            if (!confirm('Are you sure you want to delete this export? This cannot be undone.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`/api/library/${slug}`, { method: 'DELETE' });
+                if (!response.ok) {
+                    throw new Error('Failed to delete export');
+                }
+                loadLibrary();
+            } catch (e) {
+                alert('Error: ' + e.message);
+            }
+        }
+
+        async function loadLibraryAudio(slug) {
+            try {
+                const response = await fetch(`/api/library/${slug}/audio`);
+                const data = await response.json();
+                currentAudioFiles = data.audio_files || [];
+                renderAudioList(slug);
+            } catch (e) {
+                console.error('Failed to load audio:', e);
+            }
+        }
+
+        async function loadLibraryTranscriptions(slug) {
+            try {
+                const response = await fetch(`/api/library/${slug}/transcriptions`);
+                const data = await response.json();
+                currentTranscriptions = data.transcriptions || [];
+                renderTranscriptionList();
+            } catch (e) {
+                console.error('Failed to load transcriptions:', e);
+            }
+        }
+
+        function renderAudioList(slug) {
+            const list = document.getElementById('audio-list');
+            const isLibrary = !!slug;
+            const mediaBase = isLibrary ? `/api/library/${slug}/media` : `/preview/${currentJobId}/extracted`;
+
+            if (currentAudioFiles.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">&#127911;</div>
+                        <p>No audio messages in this export.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = '';
+            currentAudioFiles.forEach((audio, index) => {
+                if (audio.type !== 'voice') return; // Only show voice messages in audio tab
+
+                const item = document.createElement('div');
+                item.className = 'audio-item';
+                item.innerHTML = `
+                    <div class="audio-header">
+                        <span class="audio-sender">${escapeHtml(audio.sender)}</span>
+                        <span class="audio-timestamp">${escapeHtml(audio.timestamp)}</span>
+                    </div>
+                    <audio controls>
+                        <source src="${mediaBase}/${encodeURIComponent(audio.filename)}" type="audio/ogg">
+                        Your browser does not support audio.
+                    </audio>
+                    ${audio.transcription ? `
+                        <div class="audio-transcription">"${escapeHtml(audio.transcription)}"</div>
+                        <div class="audio-actions">
+                            <button class="btn btn-sm btn-secondary" onclick="copyText('${escapeHtml(audio.transcription).replace(/'/g, "\\'")}')">Copy</button>
+                        </div>
+                    ` : '<div class="audio-transcription text-muted">No transcription available</div>'}
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function renderTranscriptionList(filter = '') {
+            const list = document.getElementById('transcription-list');
+            const filtered = currentTranscriptions.filter(t =>
+                !filter ||
+                t.transcription.toLowerCase().includes(filter.toLowerCase()) ||
+                t.sender.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            if (filtered.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">&#128221;</div>
+                        <p>${filter ? 'No matching transcriptions.' : 'No transcriptions available.'}</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = '';
+            filtered.forEach(t => {
+                const item = document.createElement('div');
+                item.className = 'transcription-item';
+                item.innerHTML = `
+                    <div class="transcription-meta">
+                        <span>
+                            <strong>${escapeHtml(t.sender)}</strong>
+                            <span class="text-muted">&bull; ${escapeHtml(t.timestamp)}</span>
+                        </span>
+                        <span class="transcription-type">${t.type}</span>
+                    </div>
+                    <div class="transcription-text">${escapeHtml(t.transcription)}</div>
+                    <div style="margin-top: 8px;">
+                        <button class="btn btn-sm btn-secondary" onclick="copyText('${escapeHtml(t.transcription).replace(/'/g, "\\'")}')">Copy</button>
+                    </div>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        // Search transcriptions
+        document.getElementById('transcription-search').addEventListener('input', (e) => {
+            renderTranscriptionList(e.target.value);
+        });
+
+        // Copy all transcriptions
+        document.getElementById('copy-all-transcriptions').addEventListener('click', () => {
+            const allText = currentTranscriptions.map(t =>
+                `[${t.timestamp}] ${t.sender} (${t.type}):\n${t.transcription}`
+            ).join('\n\n');
+            copyText(allText, document.getElementById('copy-all-transcriptions'));
+        });
+
+        function copyText(text, btn) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (btn) {
+                    btn.textContent = 'Copied!';
+                    btn.classList.add('copied');
+                    setTimeout(() => {
+                        btn.textContent = 'Copy All';
+                        btn.classList.remove('copied');
+                    }, 2000);
+                }
+            });
+        }
 
         // Upload handling
         uploadZone.addEventListener('click', () => fileInput.click());
@@ -667,6 +1278,7 @@
                 }
 
                 currentJobId = data.job_id;
+                currentLibrarySlug = null;
                 participants = data.participants;
                 messageCounts = data.message_counts;
 
@@ -756,6 +1368,7 @@
                 transcribe_videos: document.getElementById('opt-transcribe-videos').checked,
                 generate_pdf: document.getElementById('opt-pdf').checked,
                 generate_html: document.getElementById('opt-html').checked,
+                save_to_library: document.getElementById('opt-save-library').checked,
                 anonymization: gatherAnonymizationSettings()
             };
 
@@ -783,10 +1396,19 @@
 
                 updateProgress(100, 'Complete!');
 
+                // Update library slug if saved
+                if (data.library_slug) {
+                    currentLibrarySlug = data.library_slug;
+                }
+
+                // Load audio and transcription data from processing job
+                await loadProcessedAudioAndTranscriptions();
+
                 // Show results
                 setTimeout(() => {
                     processingSection.classList.add('hidden');
-                    showResults(data.files);
+                    document.getElementById('results-title').textContent = 'Results';
+                    showResults(data.files, false);
                 }, 500);
 
             } catch (error) {
@@ -796,6 +1418,25 @@
                     optionsSection.classList.remove('hidden');
                     anonymizationSection.classList.remove('hidden');
                 }, 2000);
+            }
+        }
+
+        async function loadProcessedAudioAndTranscriptions() {
+            // Load from the job output
+            try {
+                const audioResponse = await fetch(`/download/${currentJobId}/analysis/audio-index.json`);
+                if (audioResponse.ok) {
+                    currentAudioFiles = await audioResponse.json();
+                }
+
+                const transResponse = await fetch(`/download/${currentJobId}/analysis/transcriptions.json`);
+                if (transResponse.ok) {
+                    currentTranscriptions = await transResponse.json();
+                }
+            } catch (e) {
+                console.error('Failed to load audio/transcriptions:', e);
+                currentAudioFiles = [];
+                currentTranscriptions = [];
             }
         }
 
@@ -823,11 +1464,14 @@
             document.getElementById('progress-text').textContent = text;
         }
 
-        function showResults(files) {
+        function showResults(files, isLibrary = false, librarySlug = null) {
             const filesList = document.getElementById('files-list');
             filesList.innerHTML = '';
 
             let hasHtmlPreview = false;
+            const downloadBase = isLibrary
+                ? `/api/library/${librarySlug}/download`
+                : `/download/${currentJobId}`;
 
             files.forEach(file => {
                 const icon = fileIcons[file.type] || '&#128196;';
@@ -841,7 +1485,7 @@
                             <div class="file-type">${file.type.toUpperCase()}</div>
                         </div>
                     </div>
-                    <a href="/download/${currentJobId}/${file.path}" class="btn btn-secondary" download>
+                    <a href="${downloadBase}/${file.path}" class="btn btn-secondary" download>
                         Download
                     </a>
                 `;
@@ -853,15 +1497,27 @@
             });
 
             // Show preview if HTML was generated
-            const previewContainer = document.getElementById('preview-container');
+            const previewContainer = document.getElementById('html-preview-container');
+            const noHtmlMessage = document.getElementById('no-html-message');
+
             if (hasHtmlPreview) {
                 previewContainer.classList.remove('hidden');
-                document.getElementById('preview-frame').src = `/preview/${currentJobId}`;
+                noHtmlMessage.classList.add('hidden');
+                const previewUrl = isLibrary
+                    ? `/api/library/${librarySlug}/html`
+                    : `/preview/${currentJobId}`;
+                document.getElementById('preview-frame').src = previewUrl;
             } else {
                 previewContainer.classList.add('hidden');
+                noHtmlMessage.classList.remove('hidden');
             }
 
+            // Render audio and transcription lists
+            renderAudioList(librarySlug);
+            renderTranscriptionList();
+
             resultsSection.classList.remove('hidden');
+            switchTab('html');
         }
 
         // New upload button
@@ -873,13 +1529,20 @@
 
             // Reset state
             currentJobId = null;
+            currentLibrarySlug = null;
             participants = [];
             messageCounts = {};
+            currentAudioFiles = [];
+            currentTranscriptions = [];
 
             // Reset UI
             resultsSection.classList.add('hidden');
             uploadSection.classList.remove('hidden');
             resetUploadZone();
+
+            // Switch nav
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('nav-upload').classList.add('active');
         });
 
         function resetUploadZone() {
@@ -900,6 +1563,12 @@
             const div = document.createElement('div');
             div.textContent = text;
             return div.innerHTML;
+        }
+
+        function formatDate(isoString) {
+            if (!isoString) return '';
+            const date = new Date(isoString);
+            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
         }
     </script>
 </body>

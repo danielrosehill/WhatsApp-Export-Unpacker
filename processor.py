@@ -390,6 +390,56 @@ def generate_participants_json(export: ChatExport, output_path: Path) -> None:
         json.dump(participants_data, f, indent=2, ensure_ascii=False)
 
 
+def generate_audio_index(export: ChatExport, output_path: Path) -> None:
+    """Generate audio-index.json with metadata for all audio files."""
+    audio_entries = []
+
+    for msg in export.messages:
+        if msg.attachment_type == "voice" and msg.attachment_name:
+            entry = {
+                "filename": msg.attachment_name,
+                "sender": msg.sender,
+                "timestamp": msg.timestamp,
+                "transcription": msg.transcription,
+                "type": "voice",
+            }
+            audio_entries.append(entry)
+        elif msg.attachment_type == "video" and msg.attachment_name:
+            # Include videos with audio transcriptions
+            entry = {
+                "filename": msg.attachment_name,
+                "sender": msg.sender,
+                "timestamp": msg.timestamp,
+                "transcription": msg.transcription,
+                "type": "video",
+            }
+            audio_entries.append(entry)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(audio_entries, f, indent=2, ensure_ascii=False)
+
+
+def generate_transcriptions_json(export: ChatExport, output_path: Path) -> None:
+    """Generate transcriptions.json with all transcriptions and metadata."""
+    transcriptions = []
+
+    for msg in export.messages:
+        if msg.transcription:
+            entry = {
+                "filename": msg.attachment_name,
+                "sender": msg.sender,
+                "timestamp": msg.timestamp,
+                "transcription": msg.transcription,
+                "type": msg.attachment_type,
+            }
+            transcriptions.append(entry)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(output_path, "w", encoding="utf-8") as f:
+        json.dump(transcriptions, f, indent=2, ensure_ascii=False)
+
+
 def generate_constructed_chat(export: ChatExport, output_path: Path) -> None:
     """Generate constructed chat with transcriptions inline."""
     lines = []
