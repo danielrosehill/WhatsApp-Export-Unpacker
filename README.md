@@ -3,7 +3,7 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
-A Python tool for extracting, reconstructing, and preserving WhatsApp chat exports. Designed for digital forensics, evidence preservation, and investigative workflows.
+A Python tool with a local web UI for extracting, reconstructing, and preserving WhatsApp chat exports. Designed for digital forensics, evidence preservation, and investigative workflows.
 
 ## How to Export a WhatsApp Chat
 
@@ -51,7 +51,7 @@ The ZIP file contains:
 
 ## Purpose
 
-This script processes WhatsApp chat export ZIP files and reconstructs them into multiple formats suitable for analysis, archival, and presentation. It handles text messages, images, videos, and voice messages—with automatic transcription of audio using OpenAI's Whisper API.
+This tool provides a local web interface for processing WhatsApp chat export ZIP files. It reconstructs chats into multiple formats suitable for analysis, archival, and presentation—with automatic transcription of audio and video using OpenAI's Whisper API.
 
 ### Use Cases
 
@@ -59,13 +59,16 @@ This script processes WhatsApp chat export ZIP files and reconstructs them into 
 - **Evidence Preservation** — Generate archival-quality PDFs with transcribed voice messages
 - **Investigations** — Create searchable, structured outputs from raw WhatsApp exports
 - **Legal Documentation** — Produce presentation-ready HTML and PDF formats
+- **Privacy** — Anonymize participant names before sharing or archiving
 
 ## Features
 
+- **Web-Based Interface** — Drag-and-drop file upload with interactive options
 - **Archive Extraction** — Unpacks WhatsApp export ZIP files and organizes contents
 - **Chat Parsing** — Identifies participants, timestamps, and message types
 - **Voice Transcription** — Transcribes audio messages using OpenAI Whisper API
-- **Reconstructed Chat** — Generates a consolidated text file with transcriptions inline
+- **Video Transcription** — Extracts and transcribes audio from videos
+- **Participant Anonymization** — Replace real names with aliases or custom names
 - **PDF Generation** — Creates formatted PDF documents via Typst
 - **HTML Viewer** — Produces a static HTML page that simulates the WhatsApp interface
 
@@ -95,16 +98,30 @@ A formatted PDF document suitable for archival and presentation:
 ### Requirements
 
 - Python 3.10+
-- FFmpeg (for audio conversion)
+- FFmpeg (for audio/video processing)
 - Typst (optional, for PDF generation)
 
-### Setup
+### Quick Setup (Recommended)
 
 ```bash
 # Clone the repository
 git clone https://github.com/danielrosehill/WhatsApp-Export-Unpacker.git
 cd WhatsApp-Export-Unpacker
 
+# Run the installer
+./install.sh
+```
+
+The installer will:
+- Create a virtual environment using `uv`
+- Install all dependencies (Flask, OpenAI, etc.)
+- Set up the `.env` file for API configuration
+
+### Manual Setup
+
+If you prefer manual setup or don't have `uv` installed:
+
+```bash
 # Create virtual environment
 uv venv
 source .venv/bin/activate
@@ -148,90 +165,37 @@ sudo apt install typst
 
 ## Usage
 
-### Interactive Mode (Recommended)
+### Starting the Web UI
 
-Simply run the script without arguments to enter interactive mode:
-
-```bash
-python wa_extractor.py
-```
-
-You'll be guided through the process:
-
-```
-==================================================
-  WhatsApp Export Unpacker - Interactive Mode
-==================================================
-
-Enter path to WhatsApp export ZIP file: ~/Downloads/WhatsApp Chat.zip
-Enter output directory [/home/user/Downloads/output]: ./my-export
-
-Options:
-  Transcribe voice messages? [Y/n]: y
-  Generate PDF output? [Y/n]: y
-  Generate HTML viewer? [Y/n]: y
-
---------------------------------------------------
-  Input:      /home/user/Downloads/WhatsApp Chat.zip
-  Output:     /home/user/my-export
-  Transcribe: Yes
-  PDF:        Yes
-  HTML:       Yes
---------------------------------------------------
-
-Proceed with these settings? [Y/n]: y
-```
-
-### Command-Line Mode
-
-For scripting or quick usage, provide arguments directly:
+After running `./install.sh`, launch the web interface:
 
 ```bash
-python wa_extractor.py /path/to/whatsapp-export.zip
+./wa-unpack
 ```
 
-### With Custom Output Directory
+Then open http://127.0.0.1:5000 in your browser.
 
-```bash
-python wa_extractor.py /path/to/export.zip -o /path/to/output
-```
+### Using the Web Interface
 
-### Skip Transcription
-
-```bash
-python wa_extractor.py /path/to/export.zip --no-transcribe
-```
-
-### Skip PDF Generation
-
-```bash
-python wa_extractor.py /path/to/export.zip --no-pdf
-```
-
-### Skip HTML Generation
-
-```bash
-python wa_extractor.py /path/to/export.zip --no-html
-```
-
-### Force Interactive Mode
-
-```bash
-python wa_extractor.py -i
-```
-
-### All Options
-
-```bash
-python wa_extractor.py --help
-```
+1. **Upload** — Drag and drop your WhatsApp export ZIP file onto the upload zone, or click to browse
+2. **Review** — See chat statistics including message counts, media counts, and date range
+3. **Configure Options**:
+   - Enable/disable voice message transcription
+   - Enable/disable video transcription
+   - Generate PDF output
+   - Generate HTML viewer
+4. **Anonymize Participants** — For each participant, choose:
+   - **Keep** — Use original name
+   - **Random** — Generate a random alias (Alice, Bob, etc.)
+   - **Custom** — Enter your own replacement name
+5. **Process** — Click "Process Export" to generate outputs
+6. **Download** — Download generated files or preview the HTML viewer inline
 
 ## Output Structure
 
 ```
 output/
 ├── elements/
-│   ├── chat.txt              # Original chat text
 │   ├── constructed-chat.txt  # Reconstructed with transcriptions
 │   ├── chat.typ              # Typst source file
 │   ├── chat.pdf              # Generated PDF
@@ -247,51 +211,57 @@ output/
 
 ## How It Works
 
-1. **Extraction** — The ZIP file is unpacked and files are categorized by type (voice, image, video, other)
+1. **Upload** — The ZIP file is uploaded and parsed to detect participants and media
 
-2. **Parsing** — The chat text file is parsed to identify message timestamps, senders, and content types. Multi-line messages are handled correctly.
+2. **Extraction** — Files are unpacked and categorized by type (voice, image, video, other)
 
-3. **Summary** — A chat summary is displayed showing message counts, participant statistics, date range, and media inventory
+3. **Summary** — Chat statistics are displayed showing message counts, participant statistics, date range, and media inventory
 
-4. **Transcription** — Voice messages (`.opus` files) are converted to `.ogg` format and transcribed using OpenAI's Whisper API. Progress is shown for each file.
+4. **Anonymization** — If configured, participant names are replaced with aliases throughout all outputs
 
-5. **Reconstruction** — A consolidated chat file is generated with voice message transcriptions inserted inline
+5. **Transcription** — Voice messages (`.opus` files) are converted and transcribed using OpenAI's Whisper API. Videos can also be transcribed by extracting their audio.
 
-6. **PDF Generation** — A Typst source file is created and compiled to PDF, with formatted timestamps, sender names, and transcriptions
+6. **Reconstruction** — A consolidated chat file is generated with transcriptions inserted inline
 
-7. **HTML Generation** — An interactive HTML page is generated that simulates the WhatsApp interface, complete with playable audio, viewable images, and embedded transcriptions
+7. **PDF Generation** — A Typst source file is created and compiled to PDF
+
+8. **HTML Generation** — An interactive HTML page is generated that simulates the WhatsApp interface
 
 ## Dependencies
 
 | Package | Purpose |
 |---------|---------|
-| `openai` | Whisper API for voice transcription |
+| `flask` | Web UI framework |
+| `openai` | Whisper API for transcription |
 | `python-dotenv` | Environment variable management |
 
 ### System Dependencies
 
 | Tool | Purpose | Required |
 |------|---------|----------|
-| `ffmpeg` | Audio format conversion | Yes (for transcription) |
+| `ffmpeg` | Audio/video format conversion | Yes (for transcription) |
 | `typst` | PDF compilation | Optional |
 
 ## Limitations
 
-- Requires OpenAI API key for voice transcription
+- Requires OpenAI API key for voice/video transcription
 - WhatsApp export format may vary by platform/version
 - Large exports with many voice messages may incur API costs
+- Web UI is designed for single-user local use
 
 ## Privacy & Security
 
 This tool processes personal chat data. Please be aware:
 
 - **Local processing**: All file extraction and parsing happens locally on your machine
-- **API calls**: Voice transcriptions are sent to OpenAI's Whisper API. Review [OpenAI's data usage policy](https://openai.com/policies/api-data-usage-policies)
+- **Local web server**: The Flask server runs only on localhost (127.0.0.1)
+- **API calls**: Voice/video transcriptions are sent to OpenAI's Whisper API. Review [OpenAI's data usage policy](https://openai.com/policies/api-data-usage-policies)
 - **No data collection**: This tool does not collect, store, or transmit any data beyond the Whisper API calls
 - **Output storage**: Generated files remain on your local system—handle them according to your security requirements
 - **Sensitive content**: Chat exports may contain personal information, media, and private conversations. Store outputs securely and share responsibly
+- **Anonymization**: Use the anonymization feature to protect participant identities before sharing
 
-For maximum privacy, use the `--no-transcribe` flag to skip API calls entirely.
+For maximum privacy, disable transcription options to skip all API calls entirely.
 
 ## Troubleshooting
 
@@ -335,9 +305,13 @@ cat .env  # Should show OPENAI_API_KEY=sk-...
 
 WhatsApp export formats vary by device and app version. If parsing issues occur, please open an issue with a sample (with sensitive content redacted).
 
-### Audio doesn't play in HTML viewer
+### Audio/video doesn't play in HTML viewer
 
-The HTML viewer uses relative paths to the `extracted/` directory. Ensure the HTML file and `extracted/` folder remain in the same relative location.
+The HTML viewer uses relative paths to the `extracted/` directory. When downloading the HTML file, ensure you also have the extracted media files in the expected location.
+
+### Port 5000 already in use
+
+If another application is using port 5000, you can modify `app.py` to use a different port, or stop the conflicting application.
 
 ## License
 

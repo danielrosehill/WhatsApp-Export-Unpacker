@@ -1,19 +1,13 @@
-#!/usr/bin/env python3
 """
-WhatsApp Export Extractor & Reconstructor
+WhatsApp Export Processor
 
-Processes WhatsApp chat export ZIP files to:
-1. Unpack the archive into constituent elements
-2. Parse the chat text and identify participants
-3. Transcribe voice messages using OpenAI Whisper
-4. Reconstruct the chat with transcriptions inline
-5. Generate PDF output using Typst
-6. Create interactive HTML chat viewer
+Core processing logic for extracting, transcribing, and reconstructing WhatsApp exports.
+This module provides the backend for the web UI.
 """
 
-import argparse
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -49,8 +43,23 @@ class ChatExport:
     videos: list[str] = field(default_factory=list)
     other_files: list[str] = field(default_factory=list)
     transcriptions: dict[str, str] = field(default_factory=dict)
+    video_transcriptions: dict[str, str] = field(default_factory=dict)
     extracted_dir: Path | None = None
     chat_name: str = "WhatsApp Chat"
+
+
+# Alias pools for anonymization
+ALIAS_POOLS = {
+    'human': ['Alice', 'Bob', 'Carol', 'David', 'Eve', 'Frank',
+              'Grace', 'Henry', 'Ivy', 'Jack', 'Kate', 'Leo',
+              'Maria', 'Nathan', 'Olivia', 'Paul', 'Quinn', 'Rachel',
+              'Sam', 'Tina', 'Uma', 'Victor', 'Wendy', 'Xavier'],
+    'generic': [f'Participant {chr(65 + i)}' for i in range(26)],
+    'codename': ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo',
+                 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet',
+                 'Kilo', 'Lima', 'Mike', 'November', 'Oscar',
+                 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango']
+}
 
 
 # Regex patterns - support both DD/MM/YYYY and MM/DD/YYYY formats
@@ -61,7 +70,6 @@ SYSTEM_PATTERN = re.compile(
     r"^(\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - (.+)$"
 )
 ATTACHMENT_PATTERN = re.compile(r"^(.+) \(file attached\)$")
-# Pattern to detect continuation lines (no timestamp prefix)
 CONTINUATION_PATTERN = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}")
 
 
@@ -78,21 +86,15 @@ def get_attachment_type(filename: str) -> str:
 
 
 def parse_chat_text(text: str) -> ChatExport:
-    """Parse WhatsApp chat text and extract messages and participants.
-
-    Handles multi-line messages by detecting continuation lines that lack timestamps.
-    """
+    """Parse WhatsApp chat text and extract messages and participants."""
     export = ChatExport()
     lines = text.strip().split("\n")
     current_message = None
 
     for line in lines:
-        # Check if this is a new message (has timestamp) or continuation
         if CONTINUATION_PATTERN.match(line):
-            # This line starts with a timestamp - could be new message
             match = MESSAGE_PATTERN.match(line)
             if match:
-                # Save previous message if exists
                 if current_message:
                     export.messages.append(current_message)
                     export.participants.add(current_message.sender)
@@ -118,13 +120,10 @@ def parse_chat_text(text: str) -> ChatExport:
                         content=content,
                     )
             elif current_message:
-                # Timestamp-like line but not a valid message - append to current
                 current_message.content += "\n" + line
         elif current_message and line:
-            # Continuation of previous message (no timestamp prefix)
             current_message.content += "\n" + line
 
-    # Don't forget the last message
     if current_message:
         export.messages.append(current_message)
         export.participants.add(current_message.sender)
@@ -164,9 +163,38 @@ def convert_opus_to_ogg(opus_path: Path) -> Path | None:
         return None
 
 
+def extract_audio_from_video(video_path: Path) -> Path | None:
+    """Extract audio from video file for transcription."""
+    audio_path = video_path.with_suffix(".audio.ogg")
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-y", "-i", str(video_path), "-vn", "-c:a", "libopus", str(audio_path)],
+            capture_output=True,
+            text=True
+        )
+        if result.returncode == 0 and audio_path.exists():
+            return audio_path
+        return None
+    except FileNotFoundError:
+        return None
+
+
+def transcribe_audio(audio_path: Path, client: OpenAI) -> str:
+    """Transcribe an audio file using OpenAI Whisper API."""
+    try:
+        with open(audio_path, "rb") as audio_file:
+            transcription = client.audio.transcriptions.create(
+                model="whisper-1",
+                file=audio_file,
+                response_format="text"
+            )
+        return transcription.strip()
+    except Exception as e:
+        return f"[Transcription failed: {e}]"
+
+
 def transcribe_voice_message(audio_path: Path, client: OpenAI) -> str:
     """Transcribe a voice message using OpenAI Whisper API."""
-    # Convert opus to ogg if needed
     file_to_transcribe = audio_path
     converted = False
 
@@ -179,59 +207,97 @@ def transcribe_voice_message(audio_path: Path, client: OpenAI) -> str:
             return "[Transcription failed: Could not convert opus file. Ensure ffmpeg is installed.]"
 
     try:
-        with open(file_to_transcribe, "rb") as audio_file:
-            transcription = client.audio.transcriptions.create(
-                model="whisper-1",
-                file=audio_file,
-                response_format="text"
-            )
-        return transcription.strip()
-    except Exception as e:
-        return f"[Transcription failed: {e}]"
+        result = transcribe_audio(file_to_transcribe, client)
+        return result
     finally:
-        # Clean up converted file
         if converted and file_to_transcribe.exists():
             file_to_transcribe.unlink()
 
 
-def transcribe_all_voice_messages(export: ChatExport, client: OpenAI) -> None:
-    """Transcribe all voice messages in the export.
+def transcribe_video(video_path: Path, client: OpenAI) -> str:
+    """Extract audio from video and transcribe it."""
+    audio_path = extract_audio_from_video(video_path)
+    if not audio_path:
+        return "[Transcription failed: Could not extract audio from video. Ensure ffmpeg is installed.]"
 
-    Continues processing even if individual transcriptions fail.
-    """
+    try:
+        result = transcribe_audio(audio_path, client)
+        return result
+    finally:
+        if audio_path.exists():
+            audio_path.unlink()
+
+
+def transcribe_all_voice_messages(export: ChatExport, client: OpenAI, progress_callback=None) -> None:
+    """Transcribe all voice messages in the export."""
     if not export.extracted_dir:
         return
 
     total = len(export.voice_messages)
-    success_count = 0
-    fail_count = 0
 
     for i, voice_file in enumerate(export.voice_messages, 1):
         audio_path = export.extracted_dir / voice_file
         if audio_path.exists():
-            print(f"  [{i}/{total}] Transcribing: {voice_file}")
-            try:
-                transcription = transcribe_voice_message(audio_path, client)
-                export.transcriptions[voice_file] = transcription
+            if progress_callback:
+                progress_callback(f"Transcribing voice message {i}/{total}: {voice_file}")
 
-                # Update message with transcription
-                for msg in export.messages:
-                    if msg.attachment_name == voice_file:
-                        msg.transcription = transcription
+            transcription = transcribe_voice_message(audio_path, client)
+            export.transcriptions[voice_file] = transcription
 
-                if not transcription.startswith("[Transcription failed"):
-                    success_count += 1
-                else:
-                    fail_count += 1
-                    print(f"    Warning: {transcription}")
-            except Exception as e:
-                fail_count += 1
-                print(f"    Error transcribing {voice_file}: {e}")
-        else:
-            fail_count += 1
-            print(f"  [{i}/{total}] File not found: {voice_file}")
+            for msg in export.messages:
+                if msg.attachment_name == voice_file:
+                    msg.transcription = transcription
 
-    print(f"  Transcription complete: {success_count} succeeded, {fail_count} failed")
+
+def transcribe_all_videos(export: ChatExport, client: OpenAI, progress_callback=None) -> None:
+    """Transcribe all videos in the export."""
+    if not export.extracted_dir:
+        return
+
+    total = len(export.videos)
+
+    for i, video_file in enumerate(export.videos, 1):
+        video_path = export.extracted_dir / video_file
+        if video_path.exists():
+            if progress_callback:
+                progress_callback(f"Transcribing video {i}/{total}: {video_file}")
+
+            transcription = transcribe_video(video_path, client)
+            export.video_transcriptions[video_file] = transcription
+
+            for msg in export.messages:
+                if msg.attachment_name == video_file:
+                    msg.transcription = transcription
+
+
+def generate_random_alias(style: str, used: set[str]) -> str:
+    """Generate a random alias from the specified style pool."""
+    pool = ALIAS_POOLS.get(style, ALIAS_POOLS['human'])
+    available = [name for name in pool if name not in used]
+
+    if available:
+        return random.choice(available)
+
+    # If pool exhausted, generate numbered alias
+    base = pool[0] if pool else 'User'
+    counter = 1
+    while f"{base}{counter}" in used:
+        counter += 1
+    return f"{base}{counter}"
+
+
+def apply_anonymization(export: ChatExport, mapping: dict[str, str]) -> None:
+    """Apply anonymization mapping to all messages."""
+    # Update participants set
+    new_participants = set()
+    for p in export.participants:
+        new_participants.add(mapping.get(p, p))
+    export.participants = new_participants
+
+    # Update messages
+    for msg in export.messages:
+        if msg.sender in mapping:
+            msg.sender = mapping[msg.sender]
 
 
 def extract_whatsapp_export(zip_path: Path, output_dir: Path | None = None) -> ChatExport:
@@ -293,26 +359,6 @@ def get_chat_statistics(export: ChatExport) -> dict:
     return stats
 
 
-def print_chat_summary(stats: dict) -> None:
-    """Print a summary of the chat statistics."""
-    print("\n" + "=" * 50)
-    print("  Chat Summary")
-    print("=" * 50)
-    print(f"  Messages:     {stats['total_messages']}")
-    print(f"  Participants: {stats['participant_count']}")
-    if stats["first_message"] and stats["last_message"]:
-        print(f"  Date range:   {stats['first_message']} to {stats['last_message']}")
-    print(f"  Voice msgs:   {stats['voice_messages']}")
-    print(f"  Images:       {stats['images']}")
-    print(f"  Videos:       {stats['videos']}")
-    if stats["other_files"]:
-        print(f"  Other files:  {stats['other_files']}")
-    print("-" * 50)
-    for participant, count in sorted(stats["message_counts"].items()):
-        print(f"  {participant}: {count} messages")
-    print("=" * 50 + "\n")
-
-
 def generate_participants_json(export: ChatExport, output_path: Path) -> None:
     """Generate participants.json analysis file."""
     stats = get_chat_statistics(export)
@@ -356,10 +402,14 @@ def generate_constructed_chat(export: ChatExport, output_path: Path) -> None:
             if msg.attachment_type == "voice" and msg.transcription:
                 lines.append(f"[{msg.timestamp}] {msg.sender} (voice message):")
                 lines.append(f'  "{msg.transcription}"')
+            elif msg.attachment_type == "video":
+                if msg.transcription:
+                    lines.append(f"[{msg.timestamp}] {msg.sender} (video):")
+                    lines.append(f'  "{msg.transcription}"')
+                else:
+                    lines.append(f"[{msg.timestamp}] {msg.sender}: [Video: {msg.attachment_name}]")
             elif msg.attachment_type == "image":
                 lines.append(f"[{msg.timestamp}] {msg.sender}: [Image: {msg.attachment_name}]")
-            elif msg.attachment_type == "video":
-                lines.append(f"[{msg.timestamp}] {msg.sender}: [Video: {msg.attachment_name}]")
             else:
                 lines.append(f"[{msg.timestamp}] {msg.sender}: [Attachment: {msg.attachment_name}]")
         else:
@@ -385,7 +435,6 @@ def generate_typst_file(export: ChatExport, output_path: Path) -> None:
     ]
 
     for msg in export.messages:
-        # Escape special Typst characters
         def escape(s):
             return s.replace("\\", "\\\\").replace("#", "\\#").replace("$", "\\$").replace("@", "\\@")
 
@@ -399,13 +448,16 @@ def generate_typst_file(export: ChatExport, output_path: Path) -> None:
                 lines.append(f'#text(weight: "bold")[{sender}] #text(fill: blue)[(voice message)]')
                 lines.append(f'#block(inset: (left: 1em))[_{transcription}_]')
                 lines.append('')
-            elif msg.attachment_type == "image":
-                lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
-                lines.append(f'#text(weight: "bold")[{sender}]: #text(fill: green)[\\[Image\\]]')
-                lines.append('')
             elif msg.attachment_type == "video":
                 lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
                 lines.append(f'#text(weight: "bold")[{sender}]: #text(fill: purple)[\\[Video\\]]')
+                if msg.transcription:
+                    transcription = escape(msg.transcription)
+                    lines.append(f'#block(inset: (left: 1em))[_{transcription}_]')
+                lines.append('')
+            elif msg.attachment_type == "image":
+                lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
+                lines.append(f'#text(weight: "bold")[{sender}]: #text(fill: green)[\\[Image\\]]')
                 lines.append('')
             else:
                 lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
@@ -431,24 +483,19 @@ def generate_pdf(typst_path: Path, pdf_path: Path) -> bool:
             text=True
         )
         if result.returncode != 0:
-            print(f"Typst error: {result.stderr}")
             return False
         return True
     except FileNotFoundError:
-        print("Warning: Typst not found. Install with: cargo install typst-cli")
         return False
 
 
 def generate_html_chat(export: ChatExport, output_path: Path, media_dir: Path) -> None:
     """Generate interactive HTML chat viewer."""
-
-    # Assign colors to participants
     colors = ["#DCF8C6", "#E3F2FD", "#FFF3E0", "#F3E5F5", "#E8F5E9", "#FFEBEE"]
     participant_colors = {}
     for i, p in enumerate(sorted(export.participants)):
         participant_colors[p] = colors[i % len(colors)]
 
-    # Calculate relative path from HTML to media
     media_rel = os.path.relpath(media_dir, output_path.parent)
 
     messages_html = []
@@ -477,18 +524,23 @@ def generate_html_chat(export: ChatExport, output_path: Path, media_dir: Path) -
                     </div>
                 '''
             elif msg.attachment_type == "video":
+                transcription_html = ""
+                if msg.transcription:
+                    transcription_html = f'<div class="transcription">"{msg.transcription}"</div>'
                 content_html = f'''
                     <div class="video-message">
                         <video controls>
                             <source src="{media_rel}/{msg.attachment_name}" type="video/mp4">
                             Your browser does not support video.
                         </video>
+                        {transcription_html}
                     </div>
                 '''
             else:
                 content_html = f'<div class="attachment">[Attachment: {msg.attachment_name}]</div>'
         else:
-            content_html = f'<div class="text">{msg.content}</div>'
+            import html
+            content_html = f'<div class="text">{html.escape(msg.content)}</div>'
 
         messages_html.append(f'''
             <div class="message {sender_class}" style="background-color: {color};">
@@ -589,6 +641,7 @@ def generate_html_chat(export: ChatExport, output_path: Path, media_dir: Path) -
         .text {{
             word-wrap: break-word;
             line-height: 1.4;
+            white-space: pre-wrap;
         }}
 
         .timestamp {{
@@ -638,7 +691,6 @@ def generate_html_chat(export: ChatExport, output_path: Path, media_dir: Path) -
             clear: both;
         }}
 
-        /* Modal for full-size images */
         .modal {{
             display: none;
             position: fixed;
@@ -704,209 +756,3 @@ def generate_html_chat(export: ChatExport, output_path: Path, media_dir: Path) -
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         f.write(html_content)
-
-
-def process_whatsapp_export(
-    zip_path: Path,
-    output_base: Path | None = None,
-    transcribe: bool = True,
-    generate_pdf_output: bool = True,
-    generate_html: bool = True,
-) -> None:
-    """
-    Full processing pipeline for WhatsApp export.
-
-    Creates:
-    - elements/chat.txt (original)
-    - elements/constructed-chat.txt (with transcriptions)
-    - elements/chat.typ (Typst source)
-    - elements/chat.pdf (if Typst available)
-    - elements/chat.html (interactive viewer)
-    - analysis/participants.json
-    """
-    print(f"Processing: {zip_path}")
-
-    if output_base is None:
-        output_base = zip_path.parent / "output"
-
-    # Create directory structure
-    elements_dir = output_base / "elements"
-    analysis_dir = output_base / "analysis"
-    extracted_dir = output_base / "extracted"
-
-    elements_dir.mkdir(parents=True, exist_ok=True)
-    analysis_dir.mkdir(parents=True, exist_ok=True)
-
-    # Extract ZIP
-    print("Extracting archive...")
-    export = extract_whatsapp_export(zip_path, extracted_dir)
-
-    # Copy original chat.txt
-    for f in extracted_dir.iterdir():
-        if f.suffix == ".txt":
-            shutil.copy(f, elements_dir / "chat.txt")
-            break
-
-    # Print summary statistics
-    stats = get_chat_statistics(export)
-    print_chat_summary(stats)
-
-    # Transcribe voice messages
-    if transcribe and export.voice_messages:
-        api_key = os.getenv("OPENAI_API_KEY")
-        if api_key:
-            print("Transcribing voice messages...")
-            client = OpenAI(api_key=api_key)
-            transcribe_all_voice_messages(export, client)
-        else:
-            print("Warning: OPENAI_API_KEY not set. Skipping transcription.")
-
-    # Generate outputs
-    print("Generating participants analysis...")
-    generate_participants_json(export, analysis_dir / "participants.json")
-
-    print("Generating constructed chat...")
-    generate_constructed_chat(export, elements_dir / "constructed-chat.txt")
-
-    if generate_pdf_output:
-        print("Generating Typst source...")
-        typst_path = elements_dir / "chat.typ"
-        generate_typst_file(export, typst_path)
-
-        print("Compiling PDF...")
-        if generate_pdf(typst_path, elements_dir / "chat.pdf"):
-            print("  PDF generated successfully")
-
-    if generate_html:
-        print("Generating HTML chat viewer...")
-        generate_html_chat(export, elements_dir / "chat.html", extracted_dir)
-
-    print(f"\nDone! Output saved to: {output_base}")
-    print(f"  - Elements: {elements_dir}")
-    print(f"  - Analysis: {analysis_dir}")
-    print(f"  - Extracted media: {extracted_dir}")
-
-
-def interactive_mode() -> tuple[Path, Path, bool, bool, bool]:
-    """Run interactive CLI to gather user inputs."""
-    print("\n" + "=" * 50)
-    print("  WhatsApp Export Unpacker - Interactive Mode")
-    print("=" * 50 + "\n")
-
-    # Get ZIP file path
-    while True:
-        zip_input = input("Enter path to WhatsApp export ZIP file: ").strip()
-        if not zip_input:
-            print("  Error: Path cannot be empty.\n")
-            continue
-        zip_path = Path(zip_input).expanduser().resolve()
-        if not zip_path.exists():
-            print(f"  Error: File not found: {zip_path}\n")
-            continue
-        if not zip_path.suffix.lower() == ".zip":
-            print("  Warning: File does not have .zip extension.")
-            confirm = input("  Continue anyway? [y/N]: ").strip().lower()
-            if confirm != "y":
-                continue
-        break
-
-    # Get output directory
-    default_output = zip_path.parent / "output"
-    output_input = input(f"Enter output directory [{default_output}]: ").strip()
-    if output_input:
-        output_path = Path(output_input).expanduser().resolve()
-    else:
-        output_path = default_output
-
-    # Options
-    print("\nOptions:")
-    transcribe = input("  Transcribe voice messages? [Y/n]: ").strip().lower() != "n"
-    generate_pdf = input("  Generate PDF output? [Y/n]: ").strip().lower() != "n"
-    generate_html = input("  Generate HTML viewer? [Y/n]: ").strip().lower() != "n"
-
-    print("\n" + "-" * 50)
-    print(f"  Input:      {zip_path}")
-    print(f"  Output:     {output_path}")
-    print(f"  Transcribe: {'Yes' if transcribe else 'No'}")
-    print(f"  PDF:        {'Yes' if generate_pdf else 'No'}")
-    print(f"  HTML:       {'Yes' if generate_html else 'No'}")
-    print("-" * 50 + "\n")
-
-    confirm = input("Proceed with these settings? [Y/n]: ").strip().lower()
-    if confirm == "n":
-        print("Aborted.")
-        exit(0)
-
-    return zip_path, output_path, transcribe, generate_pdf, generate_html
-
-
-def main():
-    parser = argparse.ArgumentParser(
-        description="Extract, transcribe, and reconstruct WhatsApp chat exports"
-    )
-    parser.add_argument(
-        "zip_file",
-        type=Path,
-        nargs="?",
-        default=None,
-        help="Path to WhatsApp export ZIP file (omit for interactive mode)",
-    )
-    parser.add_argument(
-        "-o", "--output",
-        type=Path,
-        default=None,
-        help="Output base directory (default: ./output)",
-    )
-    parser.add_argument(
-        "-i", "--interactive",
-        action="store_true",
-        help="Run in interactive mode",
-    )
-    parser.add_argument(
-        "--no-transcribe",
-        action="store_true",
-        help="Skip voice message transcription",
-    )
-    parser.add_argument(
-        "--no-pdf",
-        action="store_true",
-        help="Skip PDF generation",
-    )
-    parser.add_argument(
-        "--no-html",
-        action="store_true",
-        help="Skip HTML generation",
-    )
-
-    args = parser.parse_args()
-
-    # Use interactive mode if no zip file provided or -i flag set
-    if args.zip_file is None or args.interactive:
-        zip_path, output_path, transcribe, generate_pdf, generate_html = interactive_mode()
-    else:
-        zip_path = args.zip_file
-        output_path = args.output
-        transcribe = not args.no_transcribe
-        generate_pdf = not args.no_pdf
-        generate_html = not args.no_html
-
-    try:
-        process_whatsapp_export(
-            zip_path,
-            output_path,
-            transcribe=transcribe,
-            generate_pdf_output=generate_pdf,
-            generate_html=generate_html,
-        )
-    except FileNotFoundError as e:
-        print(f"Error: {e}")
-        return 1
-    except ValueError as e:
-        print(f"Error: {e}")
-        return 1
-
-    return 0
-
-
-if __name__ == "__main__":
-    exit(main())

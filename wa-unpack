@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+# WhatsApp Export Unpacker - Web UI Launcher
+# Activates the virtual environment and runs the Flask web server
+#
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV_DIR="$SCRIPT_DIR/.venv"
+APP_SCRIPT="$SCRIPT_DIR/app.py"
+
+# Check if virtual environment exists
+if [ ! -d "$VENV_DIR" ]; then
+    echo "Error: Virtual environment not found at $VENV_DIR"
+    echo "Run ./install.sh first to set up the environment."
+    exit 1
+fi
+
+# Check if app script exists
+if [ ! -f "$APP_SCRIPT" ]; then
+    echo "Error: app.py not found at $APP_SCRIPT"
+    exit 1
+fi
+
+# Activate venv and run the Flask app
+source "$VENV_DIR/bin/activate"
+python "$APP_SCRIPT"

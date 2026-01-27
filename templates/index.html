@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Export Unpacker</title>
+    <style>
+        :root {
+            --whatsapp-green: #075E54;
+            --whatsapp-teal: #128C7E;
+            --whatsapp-light: #25D366;
+            --bg-color: #E5DDD5;
+            --card-bg: #ffffff;
+            --text-primary: #1a1a1a;
+            --text-secondary: #667781;
+            --border-color: #e0e0e0;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, var(--whatsapp-green) 0%, var(--whatsapp-teal) 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        header h1 {
+            font-size: 2em;
+            font-weight: 500;
+            margin-bottom: 5px;
+        }
+
+        header p {
+            opacity: 0.9;
+            font-size: 1.1em;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: var(--whatsapp-green);
+            color: white;
+            padding: 15px 20px;
+            font-weight: 500;
+        }
+
+        .card-body {
+            padding: 20px;
+        }
+
+        /* Upload Section */
+        .upload-zone {
+            border: 3px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #fafafa;
+        }
+
+        .upload-zone:hover,
+        .upload-zone.dragover {
+            border-color: var(--whatsapp-teal);
+            background: #f0f9f7;
+        }
+
+        .upload-zone.uploading {
+            pointer-events: none;
+            opacity: 0.7;
+        }
+
+        .upload-icon {
+            font-size: 48px;
+            color: var(--whatsapp-teal);
+            margin-bottom: 15px;
+        }
+
+        .upload-text {
+            font-size: 1.2em;
+            color: var(--text-primary);
+            margin-bottom: 8px;
+        }
+
+        .upload-subtext {
+            color: var(--text-secondary);
+            font-size: 0.9em;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        /* Stats Section */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            text-align: center;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: 600;
+            color: var(--whatsapp-green);
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: var(--text-secondary);
+            margin-top: 5px;
+        }
+
+        /* Options Section */
+        .options-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .option-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        .option-item input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--whatsapp-green);
+        }
+
+        .option-info {
+            flex: 1;
+        }
+
+        .option-label {
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .option-desc {
+            font-size: 0.85em;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        /* Anonymization Section */
+        .anonymization-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .style-selector {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .style-selector select {
+            padding: 8px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            font-size: 0.95em;
+        }
+
+        .participant-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .participant-table th,
+        .participant-table td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .participant-table th {
+            background: #f5f5f5;
+            font-weight: 500;
+        }
+
+        .radio-group {
+            display: flex;
+            gap: 15px;
+        }
+
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+        }
+
+        .custom-input {
+            padding: 6px 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            width: 120px;
+            font-size: 0.9em;
+        }
+
+        .custom-input:disabled {
+            background: #f5f5f5;
+            opacity: 0.6;
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary {
+            background: var(--whatsapp-green);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--whatsapp-teal);
+        }
+
+        .btn-primary:disabled {
+            background: #999;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: #f5f5f5;
+            color: var(--text-primary);
+        }
+
+        .btn-secondary:hover {
+            background: #e8e8e8;
+        }
+
+        .action-bar {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        /* Progress Section */
+        .progress-container {
+            margin-bottom: 15px;
+        }
+
+        .progress-bar {
+            height: 8px;
+            background: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--whatsapp-light);
+            border-radius: 4px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-top: 10px;
+            color: var(--text-secondary);
+        }
+
+        /* Results Section */
+        .files-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        .file-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .file-icon {
+            font-size: 24px;
+        }
+
+        .file-name {
+            font-weight: 500;
+        }
+
+        .file-type {
+            font-size: 0.85em;
+            color: var(--text-secondary);
+        }
+
+        .preview-frame {
+            width: 100%;
+            height: 500px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        /* Utilities */
+        .hidden {
+            display: none !important;
+        }
+
+        .mt-20 {
+            margin-top: 20px;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .text-muted {
+            color: var(--text-secondary);
+        }
+
+        /* Loading spinner */
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Alert Messages */
+        .alert {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        .alert-warning {
+            background: #fef3c7;
+            color: #92400e;
+            border: 1px solid #fde68a;
+        }
+
+        .alert-success {
+            background: #d1fae5;
+            color: #065f46;
+            border: 1px solid #a7f3d0;
+        }
+
+        /* Date range */
+        .date-range {
+            text-align: center;
+            padding: 10px;
+            background: #f5f5f5;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>WhatsApp Export Unpacker</h1>
+            <p>Extract, transcribe, and reconstruct your chat exports</p>
+        </header>
+
+        <!-- Upload Section -->
+        <div class="card" id="upload-section">
+            <div class="card-header">Upload Export</div>
+            <div class="card-body">
+                <div class="upload-zone" id="upload-zone">
+                    <div class="upload-icon">&#128229;</div>
+                    <div class="upload-text">Drop your WhatsApp export ZIP here</div>
+                    <div class="upload-subtext">or click to browse</div>
+                </div>
+                <input type="file" id="file-input" accept=".zip">
+            </div>
+        </div>
+
+        <!-- Options Section (shown after upload) -->
+        <div class="card hidden" id="options-section">
+            <div class="card-header">
+                <span id="chat-name">Chat Options</span>
+            </div>
+            <div class="card-body">
+                <!-- Stats -->
+                <div class="stats-grid" id="stats-grid">
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-messages">0</div>
+                        <div class="stat-label">Messages</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-participants">0</div>
+                        <div class="stat-label">Participants</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-voice">0</div>
+                        <div class="stat-label">Voice Messages</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-videos">0</div>
+                        <div class="stat-label">Videos</div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-value" id="stat-images">0</div>
+                        <div class="stat-label">Images</div>
+                    </div>
+                </div>
+
+                <div class="date-range" id="date-range"></div>
+
+                <!-- Processing Options -->
+                <h3 style="margin-bottom: 15px;">Processing Options</h3>
+                <div class="options-grid">
+                    <div class="option-item">
+                        <input type="checkbox" id="opt-transcribe-voice" checked>
+                        <div class="option-info">
+                            <div class="option-label">Transcribe Voice Messages</div>
+                            <div class="option-desc">Convert audio to text using OpenAI Whisper</div>
+                        </div>
+                    </div>
+                    <div class="option-item">
+                        <input type="checkbox" id="opt-transcribe-videos">
+                        <div class="option-info">
+                            <div class="option-label">Transcribe Videos</div>
+                            <div class="option-desc">Extract and transcribe audio from video files</div>
+                        </div>
+                    </div>
+                    <div class="option-item">
+                        <input type="checkbox" id="opt-pdf" checked>
+                        <div class="option-info">
+                            <div class="option-label">Generate PDF</div>
+                            <div class="option-desc">Create a formatted PDF document (requires Typst)</div>
+                        </div>
+                    </div>
+                    <div class="option-item">
+                        <input type="checkbox" id="opt-html" checked>
+                        <div class="option-info">
+                            <div class="option-label">Generate HTML Viewer</div>
+                            <div class="option-desc">Create an interactive chat viewer</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Anonymization Section -->
+        <div class="card hidden" id="anonymization-section">
+            <div class="card-header">Anonymize Participants</div>
+            <div class="card-body">
+                <div class="anonymization-header">
+                    <span>Choose how to display participant names</span>
+                    <div class="style-selector">
+                        <label for="alias-style">Alias Style:</label>
+                        <select id="alias-style">
+                            <option value="human">Human Names (Alice, Bob...)</option>
+                            <option value="generic">Generic (Participant A, B...)</option>
+                            <option value="codename">Codenames (Alpha, Bravo...)</option>
+                        </select>
+                    </div>
+                </div>
+                <table class="participant-table">
+                    <thead>
+                        <tr>
+                            <th>Participant</th>
+                            <th>Messages</th>
+                            <th>Display As</th>
+                            <th>Custom Name</th>
+                        </tr>
+                    </thead>
+                    <tbody id="participants-tbody">
+                        <!-- Populated dynamically -->
+                    </tbody>
+                </table>
+
+                <div class="action-bar">
+                    <button class="btn btn-primary" id="process-btn">
+                        Process Export
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Processing Section -->
+        <div class="card hidden" id="processing-section">
+            <div class="card-header">Processing</div>
+            <div class="card-body">
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+                    </div>
+                    <div class="progress-text" id="progress-text">Starting...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div class="card hidden" id="results-section">
+            <div class="card-header">Results</div>
+            <div class="card-body">
+                <div class="files-list" id="files-list">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <div class="mt-20" id="preview-container">
+                    <h3>HTML Preview</h3>
+                    <iframe id="preview-frame" class="preview-frame"></iframe>
+                </div>
+
+                <div class="action-bar mt-20">
+                    <button class="btn btn-secondary" id="new-upload-btn">
+                        Process Another Export
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State
+        let currentJobId = null;
+        let participants = [];
+        let messageCounts = {};
+
+        // DOM Elements
+        const uploadSection = document.getElementById('upload-section');
+        const optionsSection = document.getElementById('options-section');
+        const anonymizationSection = document.getElementById('anonymization-section');
+        const processingSection = document.getElementById('processing-section');
+        const resultsSection = document.getElementById('results-section');
+
+        const uploadZone = document.getElementById('upload-zone');
+        const fileInput = document.getElementById('file-input');
+
+        // File icons by type
+        const fileIcons = {
+            'json': '&#128196;',
+            'text': '&#128196;',
+            'typst': '&#128196;',
+            'pdf': '&#128459;',
+            'html': '&#127760;'
+        };
+
+        // Upload handling
+        uploadZone.addEventListener('click', () => fileInput.click());
+
+        uploadZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadZone.classList.add('dragover');
+        });
+
+        uploadZone.addEventListener('dragleave', () => {
+            uploadZone.classList.remove('dragover');
+        });
+
+        uploadZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFileUpload(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFileUpload(e.target.files[0]);
+            }
+        });
+
+        async function handleFileUpload(file) {
+            if (!file.name.toLowerCase().endsWith('.zip')) {
+                showError('Please upload a ZIP file');
+                return;
+            }
+
+            uploadZone.classList.add('uploading');
+            uploadZone.innerHTML = `
+                <div class="spinner" style="border-color: var(--whatsapp-teal); border-top-color: var(--whatsapp-green); width: 40px; height: 40px; border-width: 3px;"></div>
+                <div class="upload-text" style="margin-top: 15px;">Uploading and parsing...</div>
+            `;
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Upload failed');
+                }
+
+                currentJobId = data.job_id;
+                participants = data.participants;
+                messageCounts = data.message_counts;
+
+                // Update stats
+                document.getElementById('chat-name').textContent = data.chat_name;
+                document.getElementById('stat-messages').textContent = data.total_messages;
+                document.getElementById('stat-participants').textContent = participants.length;
+                document.getElementById('stat-voice').textContent = data.voice_messages;
+                document.getElementById('stat-videos').textContent = data.videos;
+                document.getElementById('stat-images').textContent = data.images;
+
+                // Date range
+                if (data.first_message && data.last_message) {
+                    document.getElementById('date-range').textContent =
+                        `${data.first_message} to ${data.last_message}`;
+                }
+
+                // Populate participants table
+                populateParticipantsTable();
+
+                // Show options sections
+                uploadSection.classList.add('hidden');
+                optionsSection.classList.remove('hidden');
+                anonymizationSection.classList.remove('hidden');
+
+            } catch (error) {
+                showError(error.message);
+                resetUploadZone();
+            }
+        }
+
+        function populateParticipantsTable() {
+            const tbody = document.getElementById('participants-tbody');
+            tbody.innerHTML = '';
+
+            participants.forEach((participant, index) => {
+                const count = messageCounts[participant] || 0;
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><strong>${escapeHtml(participant)}</strong></td>
+                    <td>${count}</td>
+                    <td>
+                        <div class="radio-group">
+                            <label>
+                                <input type="radio" name="action-${index}" value="keep" checked>
+                                Keep
+                            </label>
+                            <label>
+                                <input type="radio" name="action-${index}" value="random">
+                                Random
+                            </label>
+                            <label>
+                                <input type="radio" name="action-${index}" value="custom">
+                                Custom
+                            </label>
+                        </div>
+                    </td>
+                    <td>
+                        <input type="text" class="custom-input" id="custom-${index}" placeholder="Enter name" disabled>
+                    </td>
+                `;
+                tbody.appendChild(row);
+
+                // Add event listeners for radio buttons
+                const radios = row.querySelectorAll('input[type="radio"]');
+                const customInput = row.querySelector('.custom-input');
+
+                radios.forEach(radio => {
+                    radio.addEventListener('change', () => {
+                        customInput.disabled = radio.value !== 'custom';
+                        if (radio.value === 'custom') {
+                            customInput.focus();
+                        }
+                    });
+                });
+            });
+        }
+
+        // Process button
+        document.getElementById('process-btn').addEventListener('click', processExport);
+
+        async function processExport() {
+            // Gather options
+            const options = {
+                job_id: currentJobId,
+                transcribe_voice: document.getElementById('opt-transcribe-voice').checked,
+                transcribe_videos: document.getElementById('opt-transcribe-videos').checked,
+                generate_pdf: document.getElementById('opt-pdf').checked,
+                generate_html: document.getElementById('opt-html').checked,
+                anonymization: gatherAnonymizationSettings()
+            };
+
+            // Show processing section
+            optionsSection.classList.add('hidden');
+            anonymizationSection.classList.add('hidden');
+            processingSection.classList.remove('hidden');
+
+            updateProgress(10, 'Starting processing...');
+
+            try {
+                updateProgress(30, 'Processing chat...');
+
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(options)
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Processing failed');
+                }
+
+                updateProgress(100, 'Complete!');
+
+                // Show results
+                setTimeout(() => {
+                    processingSection.classList.add('hidden');
+                    showResults(data.files);
+                }, 500);
+
+            } catch (error) {
+                updateProgress(0, 'Error: ' + error.message);
+                setTimeout(() => {
+                    processingSection.classList.add('hidden');
+                    optionsSection.classList.remove('hidden');
+                    anonymizationSection.classList.remove('hidden');
+                }, 2000);
+            }
+        }
+
+        function gatherAnonymizationSettings() {
+            const settings = {
+                style: document.getElementById('alias-style').value,
+                participants: {}
+            };
+
+            participants.forEach((participant, index) => {
+                const action = document.querySelector(`input[name="action-${index}"]:checked`).value;
+                const customValue = document.getElementById(`custom-${index}`).value;
+
+                settings.participants[participant] = {
+                    action: action,
+                    custom: customValue
+                };
+            });
+
+            return settings;
+        }
+
+        function updateProgress(percent, text) {
+            document.getElementById('progress-fill').style.width = percent + '%';
+            document.getElementById('progress-text').textContent = text;
+        }
+
+        function showResults(files) {
+            const filesList = document.getElementById('files-list');
+            filesList.innerHTML = '';
+
+            let hasHtmlPreview = false;
+
+            files.forEach(file => {
+                const icon = fileIcons[file.type] || '&#128196;';
+                const item = document.createElement('div');
+                item.className = 'file-item';
+                item.innerHTML = `
+                    <div class="file-info">
+                        <span class="file-icon">${icon}</span>
+                        <div>
+                            <div class="file-name">${file.name}</div>
+                            <div class="file-type">${file.type.toUpperCase()}</div>
+                        </div>
+                    </div>
+                    <a href="/download/${currentJobId}/${file.path}" class="btn btn-secondary" download>
+                        Download
+                    </a>
+                `;
+                filesList.appendChild(item);
+
+                if (file.preview) {
+                    hasHtmlPreview = true;
+                }
+            });
+
+            // Show preview if HTML was generated
+            const previewContainer = document.getElementById('preview-container');
+            if (hasHtmlPreview) {
+                previewContainer.classList.remove('hidden');
+                document.getElementById('preview-frame').src = `/preview/${currentJobId}`;
+            } else {
+                previewContainer.classList.add('hidden');
+            }
+
+            resultsSection.classList.remove('hidden');
+        }
+
+        // New upload button
+        document.getElementById('new-upload-btn').addEventListener('click', () => {
+            // Cleanup current job
+            if (currentJobId) {
+                fetch(`/cleanup/${currentJobId}`, { method: 'POST' });
+            }
+
+            // Reset state
+            currentJobId = null;
+            participants = [];
+            messageCounts = {};
+
+            // Reset UI
+            resultsSection.classList.add('hidden');
+            uploadSection.classList.remove('hidden');
+            resetUploadZone();
+        });
+
+        function resetUploadZone() {
+            uploadZone.classList.remove('uploading');
+            uploadZone.innerHTML = `
+                <div class="upload-icon">&#128229;</div>
+                <div class="upload-text">Drop your WhatsApp export ZIP here</div>
+                <div class="upload-subtext">or click to browse</div>
+            `;
+            fileInput.value = '';
+        }
+
+        function showError(message) {
+            alert('Error: ' + message);
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>
