@@ -1,0 +1,30 @@
+#!/bin/bash
+#
+# WhatsApp Export Unpacker - CLI Launcher
+# Processes a WhatsApp export ZIP from the command line (no web UI needed).
+#
+# Usage:
+#   ./wa-unpack-cli "C:/Users/mohdl/Downloads/WhatsApp Chat - X.zip"
+#   ./wa-unpack-cli chat.zip --no-html --pdf
+#
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV_DIR="$SCRIPT_DIR/.venv"
+APP_SCRIPT="$SCRIPT_DIR/cli.py"
+
+# Check if virtual environment exists
+if [ ! -d "$VENV_DIR" ]; then
+    echo "Error: Virtual environment not found at $VENV_DIR"
+    echo "Run ./install.sh first to set up the environment."
+    exit 1
+fi
+
+# Check if app script exists
+if [ ! -f "$APP_SCRIPT" ]; then
+    echo "Error: cli.py not found at $APP_SCRIPT"
+    exit 1
+fi
+
+# Activate venv and run the CLI
+source "$VENV_DIR/bin/activate"
+python "$APP_SCRIPT" "$@"

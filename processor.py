@@ -62,15 +62,52 @@ ALIAS_POOLS = {
 }
 
 
-# Regex patterns - support both DD/MM/YYYY and MM/DD/YYYY formats
+# Regex patterns - support both DD/MM/YYYY and MM/DD/YYYY formats.
+# WhatsApp exports come in TWO line formats:
+#   OLD:  "07/07/2021, 08:04:03 - Sender: message"
+#   NEW:  "[07/07/2021, 08:04:03] Sender: message"   (square brackets, no " - ")
+# Both formats may carry invisible U+200E (LRM) marks before/after the date
+# or around the sender name, and the sender may use a tilde nickname
+# ("~Name") preceded by a narrow-no-break-space (U+202F).
+_DATE = r"\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?"
+# Capture the date, the sender (strip leading ~ / LRM / NNBSP), and content.
 MESSAGE_PATTERN = re.compile(
-    r"^(\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - ([^:]+): (.+)$"
+    r"^\??\[?(" + _DATE + r")\]? - ([^:]+): (.+)$"        # old: date - sender: msg
+)
+MESSAGE_PATTERN_NEW = re.compile(
+    r"^[\u200e\u200f]*\[(" + _DATE + r")\][\u200e\u200f\s]*"  # [date]
+    r"([^\n:]+?): (.+)$"                                       # sender: content
 )
 SYSTEM_PATTERN = re.compile(
-    r"^(\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - (.+)$"
+    r"^(?:\[?(" + _DATE + r")\]?[\u200e\u200f\s]*- )(.+)$"
 )
+# Attachment syntax also has two forms:
+#   OLD:  "filename.jpg (file attached)"
+#   NEW:  "<attached: filename.jpg>"
 ATTACHMENT_PATTERN = re.compile(r"^(.+) \(file attached\)$")
-CONTINUATION_PATTERN = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}")
+ATTACHMENT_PATTERN_NEW = re.compile(r"^[\u200e\u200f]*<attached: (.+?)>[\u200e\u200f]*$")
+# Newer exports also write media placeholders as "image omitted" / "video omitted"
+# when the media was not included in the export.
+OMITTED_PATTERN = re.compile(r"^(image|video|sticker|GIF|audio|document|contact) omitted$")
+# A line starts a new message if it begins with a date, optionally wrapped
+# in [..] or prefixed by an LRM mark.
+CONTINUATION_PATTERN = re.compile(r"^[\u200e\u200f]*\[?" + _DATE)
+
+
+def _clean_sender(name: str) -> str:
+    """Strip WhatsApp's invisible marks and nickname sigils from a sender name."""
+    # Drop a leading "~" (WhatsApp nickname marker) and any surrounding
+    # LRM (U+200E), RLM (U+200F), NNBSP (U+202F), or regular whitespace.
+    name = name.replace("\u200e", "").replace("\u200f", "").replace("\u202f", " ")
+    name = name.strip()
+    if name.startswith("~"):
+        name = name[1:].strip()
+    return name
+
+
+def _clean_content(text: str) -> str:
+    """Trim invisible LRM/RLM marks from a message content string."""
+    return text.replace("\u200e", "").replace("\u200f", "").strip()
 
 
 def get_attachment_type(filename: str) -> str:
@@ -86,21 +123,44 @@ def get_attachment_type(filename: str) -> str:
 
 
 def parse_chat_text(text: str) -> ChatExport:
-    """Parse WhatsApp chat text and extract messages and participants."""
+    """Parse WhatsApp chat text and extract messages and participants.
+
+    Handles both the classic export line format
+    ``DD/MM/YYYY, HH:MM:SS - Sender: message`` and the newer bracketed
+    format ``[DD/MM/YYYY, HH:MM:SS] Sender: message`` (with optional
+    U+200E LRM marks and ``~`` nickname prefixes). Attachment lines in
+    both forms — ``file (file attached)`` and ``<attached: file>`` — are
+    recognised, as are ``<media type> omitted`` placeholders for exports
+    that exclude media.
+    """
     export = ChatExport()
-    lines = text.strip().split("\n")
+    lines = text.split("\n")
     current_message = None
 
-    for line in lines:
+    for raw in lines:
+        line = raw.replace("\r", "")
+
+        # Skip the encrypted-messages system notice; it has no sender:content.
+        if "end-to-end encrypted" in line and "Only people in this chat" in line:
+            continue
+
         if CONTINUATION_PATTERN.match(line):
-            match = MESSAGE_PATTERN.match(line)
+            # Try new bracketed format first, then the classic format.
+            match = MESSAGE_PATTERN_NEW.match(line) or MESSAGE_PATTERN.match(line)
             if match:
                 if current_message:
                     export.messages.append(current_message)
                     export.participants.add(current_message.sender)
 
                 timestamp, sender, content = match.groups()
-                attach_match = ATTACHMENT_PATTERN.match(content)
+                sender = _clean_sender(sender)
+                content = _clean_content(content)
+
+                attach_match = (
+                    ATTACHMENT_PATTERN_NEW.match(content)
+                    or ATTACHMENT_PATTERN.match(content)
+                )
+                omitted = OMITTED_PATTERN.match(content.lower())
 
                 if attach_match:
                     filename = attach_match.group(1)
@@ -113,6 +173,25 @@ def parse_chat_text(text: str) -> ChatExport:
                         attachment_name=filename,
                         attachment_type=att_type,
                     )
+                elif omitted:
+                    # Media was referenced in the chat but not included in
+                    # the export. Record a placeholder attachment so the
+                    # message still appears in the reconstruction.
+                    omitted_kind = omitted.group(1)
+                    kind_map = {
+                        "image": "image", "video": "video",
+                        "sticker": "image", "gif": "image",
+                        "audio": "voice", "document": "other",
+                        "contact": "other",
+                    }
+                    current_message = Message(
+                        timestamp=timestamp,
+                        sender=sender,
+                        content=content,
+                        is_attachment=True,
+                        attachment_name=f"[{omitted_kind} omitted]",
+                        attachment_type=kind_map.get(omitted_kind, "other"),
+                    )
                 else:
                     current_message = Message(
                         timestamp=timestamp,
@@ -120,9 +199,9 @@ def parse_chat_text(text: str) -> ChatExport:
                         content=content,
                     )
             elif current_message:
-                current_message.content += "\n" + line
+                current_message.content += "\n" + _clean_content(line)
         elif current_message and line:
-            current_message.content += "\n" + line
+            current_message.content += "\n" + _clean_content(line)
 
     if current_message:
         export.messages.append(current_message)

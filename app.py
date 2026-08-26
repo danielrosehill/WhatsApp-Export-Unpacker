@@ -8,6 +8,7 @@ import os
 import shutil
 import tempfile
 import uuid
+import zipfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,7 +36,9 @@ from library import ExportLibrary
 load_dotenv()
 
 app = Flask(__name__)
-app.config['MAX_CONTENT_LENGTH'] = 500 * 1024 * 1024  # 500MB max
+# 10GB max upload — WhatsApp exports with media can be several GB
+# (413 responses are returned as JSON via the error handler below)
+app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024 * 1024
 
 # Store processing state in memory (for single-user local use)
 processing_jobs = {}
@@ -49,6 +52,60 @@ def get_upload_dir():
     upload_dir = Path(tempfile.gettempdir()) / "whatsapp-unpacker"
     upload_dir.mkdir(parents=True, exist_ok=True)
     return upload_dir
+
+
+@app.errorhandler(413)
+def request_entity_too_large(error):
+    """Return JSON (not HTML) when an upload exceeds the size limit."""
+    limit_mb = app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)
+    return jsonify({
+        'error': f'File too large. Maximum upload size is {limit_mb} MB. '
+                 f'For bigger files use the "Use a file already on this PC" option.'
+    }), 413
+
+
+@app.errorhandler(404)
+def not_found(error):
+    """Return JSON for unknown API routes so fetch().json() never chokes on HTML."""
+    if request.path.startswith(('/api/', '/upload', '/process', '/preview', '/download', '/cleanup')):
+        return jsonify({'error': f'Not found: {request.path}'}), 404
+    return error
+
+
+def create_job_from_zip(zip_path: Path, job_id: str | None = None) -> dict:
+    """Extract and parse a ZIP that is already on disk.
+
+    Shared by the upload route (browser upload) and the local-path route
+    (file already on this PC, no upload needed).
+    """
+    job_id = job_id or str(uuid.uuid4())
+    job_dir = get_upload_dir() / job_id
+    job_dir.mkdir(parents=True, exist_ok=True)
+
+    extracted_dir = job_dir / "extracted"
+    export = extract_whatsapp_export(zip_path, extracted_dir)
+    stats = get_chat_statistics(export)
+
+    job = {
+        'zip_path': zip_path,
+        'export': export,
+        'stats': stats,
+        'output_dir': job_dir / "output",
+    }
+    processing_jobs[job_id] = job
+    return {
+        'job_id': job_id,
+        'chat_name': export.chat_name,
+        'participants': stats['participants'],
+        'message_counts': stats['message_counts'],
+        'total_messages': stats['total_messages'],
+        'voice_messages': stats['voice_messages'],
+        'videos': stats['videos'],
+        'images': stats['images'],
+        'other_files': stats.get('other_files', 0),
+        'first_message': stats['first_message'],
+        'last_message': stats['last_message'],
+    }
 
 
 @app.route('/')
@@ -80,36 +137,49 @@ def upload():
     file.save(zip_path)
 
     try:
-        # Extract and parse
-        extracted_dir = job_dir / "extracted"
-        export = extract_whatsapp_export(zip_path, extracted_dir)
-        stats = get_chat_statistics(export)
-
-        # Store job state
-        processing_jobs[job_id] = {
-            'zip_path': zip_path,
-            'export': export,
-            'stats': stats,
-            'output_dir': job_dir / "output",
-        }
-
-        return jsonify({
-            'job_id': job_id,
-            'chat_name': export.chat_name,
-            'participants': stats['participants'],
-            'message_counts': stats['message_counts'],
-            'total_messages': stats['total_messages'],
-            'voice_messages': stats['voice_messages'],
-            'videos': stats['videos'],
-            'images': stats['images'],
-            'first_message': stats['first_message'],
-            'last_message': stats['last_message'],
-        })
+        result = create_job_from_zip(zip_path, job_id)
+        return jsonify(result)
 
     except Exception as e:
         # Clean up on error
         shutil.rmtree(job_dir, ignore_errors=True)
         return jsonify({'error': str(e)}), 500
+
+
+@app.route('/upload-local', methods=['POST'])
+def upload_local():
+    """Process a ZIP that already exists on this PC (no browser upload).
+
+    Accepts JSON: {"path": "C:/Users/.../WhatsApp Chat - X.zip"}.
+    Use this for multi-GB exports where uploading through the browser
+    is slow or wasteful.
+    """
+    data = request.get_json(silent=True) or {}
+    raw_path = (data.get('path') or '').strip().strip('"').strip("'")
+
+    if not raw_path:
+        return jsonify({'error': 'No file path provided'}), 400
+
+    zip_path = Path(raw_path)
+    if not zip_path.is_absolute():
+        return jsonify({'error': 'Path must be absolute, e.g. C:/Users/you/Downloads/chat.zip'}), 400
+    if not zip_path.exists():
+        return jsonify({'error': f'File not found: {raw_path}'}), 404
+    if not zip_path.is_file():
+        return jsonify({'error': f'Not a file: {raw_path}'}), 400
+    if zip_path.suffix.lower() != '.zip':
+        return jsonify({'error': 'File must be a ZIP archive (.zip)'}), 400
+
+    job_id = str(uuid.uuid4())
+
+    try:
+        result = create_job_from_zip(zip_path, job_id)
+        return jsonify(result)
+
+    except zipfile.BadZipFile as e:
+        return jsonify({'error': f'Invalid or corrupt ZIP file: {e}'}), 422
+    except Exception as e:
+        return jsonify({'error': f'Processing failed: {e}'}), 500
 
 
 @app.route('/process', methods=['POST'])

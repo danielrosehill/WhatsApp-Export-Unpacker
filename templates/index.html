@@ -693,6 +693,14 @@
                     <div class="upload-subtext">or click to browse</div>
                 </div>
                 <input type="file" id="file-input" accept=".zip">
+                <div style="text-align: center; margin-top: 14px;">
+                    <div class="upload-subtext" style="margin-bottom: 8px;">
+                        Big file (hundreds of MB or GB)? Skip the upload:
+                    </div>
+                    <button class="btn btn-primary" id="local-path-btn" type="button" style="padding: 8px 18px;">
+                        📁 Use a file already on this PC
+                    </button>
+                </div>
             </div>
         </div>
 
@@ -1250,16 +1258,114 @@
             }
         });
 
+        // Local-path mode: process a ZIP already on disk, no upload.
+        document.getElementById('local-path-btn').addEventListener('click', async () => {
+            const pathStr = prompt(
+                'Enter the full path to the WhatsApp export ZIP on this PC:\n' +
+                '(e.g. C:\\\\Users\\\\mohdl\\\\OneDrive\\\\Downloads\\\\WhatsApp Chat - X.zip)'
+            );
+            if (!pathStr || !pathStr.trim()) return;
+            await handleLocalPath(pathStr.trim());
+        });
+
+        async function handleLocalPath(path) {
+            // Show parsing state on the drop zone
+            uploadZone.classList.add('uploading');
+            uploadZone.innerHTML = `
+                <div class="spinner" style="border-color: var(--whatsapp-teal); border-top-color: var(--whatsapp-green); width: 40px; height: 40px; border-width: 3px;"></div>
+                <div class="upload-text" style="margin-top: 15px;">Parsing local file...</div>
+                <div class="upload-subtext" style="word-break: break-all; margin-top: 6px;">${escapeHtml(path)}</div>
+            `;
+            try {
+                const response = await fetch('/upload-local', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ path })
+                });
+                const data = await parseJsonSafely(response);
+                if (!response.ok) {
+                    throw new Error(data.error || 'Local file processing failed');
+                }
+                applyJobResult(data);
+            } catch (error) {
+                showError(error.message);
+                resetUploadZone();
+            }
+        }
+
+        // Read a fetch response as JSON; if the body is not JSON (e.g. an HTML
+        // error page), return { error: <first line> } so .error always works.
+        async function parseJsonSafely(response) {
+            const text = await response.text();
+            try {
+                return JSON.parse(text);
+            } catch {
+                let snippet = text.trim().split('\n')[0].slice(0, 200);
+                if (snippet.toLowerCase().startsWith('<!doctype') || snippet.startsWith('<')) {
+                    snippet = `Server returned an HTML page instead of JSON (HTTP ${response.status}). ` +
+                              `Is the Flask app still running? ${snippet}`;
+                }
+                return { error: snippet || `HTTP ${response.status} with empty body` };
+            }
+        }
+
+        // Shared: take a job result (from upload or local-path) and update the UI.
+        function applyJobResult(data) {
+            currentJobId = data.job_id;
+            currentLibrarySlug = null;
+            participants = data.participants;
+            messageCounts = data.message_counts;
+
+            // Update stats
+            document.getElementById('chat-name').textContent = data.chat_name;
+            document.getElementById('stat-messages').textContent = data.total_messages;
+            document.getElementById('stat-participants').textContent = participants.length;
+            document.getElementById('stat-voice').textContent = data.voice_messages;
+            document.getElementById('stat-videos').textContent = data.videos;
+            document.getElementById('stat-images').textContent = data.images;
+
+            // Date range
+            if (data.first_message && data.last_message) {
+                document.getElementById('date-range').textContent =
+                    `${data.first_message} to ${data.last_message}`;
+            }
+
+            // Populate participants table
+            populateParticipantsTable();
+
+            // Show options sections
+            uploadSection.classList.add('hidden');
+            optionsSection.classList.remove('hidden');
+            anonymizationSection.classList.remove('hidden');
+        }
+
         async function handleFileUpload(file) {
             if (!file.name.toLowerCase().endsWith('.zip')) {
                 showError('Please upload a ZIP file');
                 return;
             }
 
+            // Friendly pre-check before the server rejects it
+            const limitBytes = 10 * 1024 * 1024 * 1024;  // keep in sync with app.py
+            if (file.size > limitBytes) {
+                showError(`File is ${(file.size/1024/1024/1024).toFixed(2)} GB, larger than the 10 GB limit. ` +
+                          `Use "Use a file already on this PC" instead.`);
+                return;
+            }
+            // Gentle nudge for big uploads — still allow it
+            if (file.size > 500 * 1024 * 1024) {
+                if (!confirm(`This file is ${(file.size/1024/1024).toFixed(0)} MB. Uploading through the ` +
+                             `browser may be slow. For a faster run, cancel and use ` +
+                             `"Use a file already on this PC". Continue uploading?`)) {
+                    return;
+                }
+            }
+
             uploadZone.classList.add('uploading');
             uploadZone.innerHTML = `
                 <div class="spinner" style="border-color: var(--whatsapp-teal); border-top-color: var(--whatsapp-green); width: 40px; height: 40px; border-width: 3px;"></div>
                 <div class="upload-text" style="margin-top: 15px;">Uploading and parsing...</div>
+                <div class="upload-subtext" style="word-break: break-all; margin-top: 6px;">${escapeHtml(file.name)} (${(file.size/1024/1024).toFixed(1)} MB)</div>
             `;
 
             const formData = new FormData();
@@ -1271,38 +1377,13 @@
                     body: formData
                 });
 
-                const data = await response.json();
+                const data = await parseJsonSafely(response);
 
                 if (!response.ok) {
                     throw new Error(data.error || 'Upload failed');
                 }
 
-                currentJobId = data.job_id;
-                currentLibrarySlug = null;
-                participants = data.participants;
-                messageCounts = data.message_counts;
-
-                // Update stats
-                document.getElementById('chat-name').textContent = data.chat_name;
-                document.getElementById('stat-messages').textContent = data.total_messages;
-                document.getElementById('stat-participants').textContent = participants.length;
-                document.getElementById('stat-voice').textContent = data.voice_messages;
-                document.getElementById('stat-videos').textContent = data.videos;
-                document.getElementById('stat-images').textContent = data.images;
-
-                // Date range
-                if (data.first_message && data.last_message) {
-                    document.getElementById('date-range').textContent =
-                        `${data.first_message} to ${data.last_message}`;
-                }
-
-                // Populate participants table
-                populateParticipantsTable();
-
-                // Show options sections
-                uploadSection.classList.add('hidden');
-                optionsSection.classList.remove('hidden');
-                anonymizationSection.classList.remove('hidden');
+                applyJobResult(data);
 
             } catch (error) {
                 showError(error.message);
