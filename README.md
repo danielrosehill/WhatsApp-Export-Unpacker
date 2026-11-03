@@ -3,6 +3,8 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
 
+**Write-up:** [Transcribe a WhatsApp chat export, voice messages included](https://blog.danielrosehill.com/posts/whatsapp-export-unpacker-transcribe-voice-notes-kb9xhg/)
+
 A Python tool with a local web UI for extracting, reconstructing, and preserving WhatsApp chat exports. Designed for digital forensics, evidence preservation, and investigative workflows.
 
 ## How to Export a WhatsApp Chat
