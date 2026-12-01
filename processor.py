@@ -62,15 +62,14 @@ ALIAS_POOLS = {
 }
 
 
-# Regex patterns - support both DD/MM/YYYY and MM/DD/YYYY formats
 MESSAGE_PATTERN = re.compile(
-    r"^(\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - ([^:]+): (.+)$"
+    r"^(\d{1,2}[./]\d{1,2}[./]\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - ([^:]+): (.+)$"
 )
 SYSTEM_PATTERN = re.compile(
-    r"^(\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - (.+)$"
+    r"^(\d{1,2}[./]\d{1,2}[./]\d{2,4}, \d{1,2}:\d{2}(?::\d{2})?(?: [AP]M)?) - (.+)$"
 )
-ATTACHMENT_PATTERN = re.compile(r"^(.+) \(file attached\)$")
-CONTINUATION_PATTERN = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}, \d{1,2}:\d{2}")
+ATTACHMENT_PATTERN = re.compile(r"^(.+) \((?:file attached|Datei angehängt)\)$")
+CONTINUATION_PATTERN = re.compile(r"^\d{1,2}[./]\d{1,2}[./]\d{2,4}, \d{1,2}:\d{2}")
 
 
 def get_attachment_type(filename: str) -> str:
@@ -88,6 +87,7 @@ def get_attachment_type(filename: str) -> str:
 def parse_chat_text(text: str) -> ChatExport:
     """Parse WhatsApp chat text and extract messages and participants."""
     export = ChatExport()
+    text = text.replace("\u200e", "").replace("\u200f", "")
     lines = text.strip().split("\n")
     current_message = None
 
@@ -472,6 +472,11 @@ def generate_constructed_chat(export: ChatExport, output_path: Path) -> None:
 
 def generate_typst_file(export: ChatExport, output_path: Path) -> None:
     """Generate Typst source file for PDF generation."""
+    colors = ["#DCF8C6", "#E3F2FD", "#FFF3E0", "#F3E5F5", "#E8F5E9", "#FFEBEE"]
+    participant_colors = {}
+    for name in sorted(export.participants):
+        participant_colors[name] = colors[len(participant_colors) % len(colors)]
+
     lines = [
         '#set page(margin: 2cm)',
         '#set text(font: "Liberation Sans", size: 11pt)',
@@ -484,53 +489,73 @@ def generate_typst_file(export: ChatExport, output_path: Path) -> None:
         '',
     ]
 
+    first_participant = sorted(export.participants)[0] if export.participants else None
+    media_dir = export.extracted_dir
+    media_rel = None
+    if media_dir is not None:
+        media_rel = os.path.relpath(media_dir, output_path.parent).replace("\\", "/")
+
     for msg in export.messages:
         def escape(s):
-            return s.replace("\\", "\\\\").replace("#", "\\#").replace("$", "\\$").replace("@", "\\@")
+            return (s.replace("\\", "\\\\").replace("#", "\\#").replace("$", "\\$")
+                     .replace("@", "\\@").replace("<", "\\<").replace(">", "\\>"))
 
         sender = escape(msg.sender)
         timestamp = escape(msg.timestamp)
+        bubble_color = participant_colors.get(msg.sender, "#EEEEEE")
+
+        body_lines = [f'#text(size: 9pt, fill: gray)[{timestamp}]', '#linebreak()',
+                      f'#text(weight: "bold")[{sender}]']
 
         if msg.is_attachment:
             if msg.attachment_type == "voice" and msg.transcription:
                 transcription = escape(msg.transcription)
-                lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
-                lines.append(f'#text(weight: "bold")[{sender}] #text(fill: blue)[(voice message)]')
-                lines.append(f'#block(inset: (left: 1em))[_{transcription}_]')
-                lines.append('')
+                body_lines.append(' #text(fill: blue)[(voice message)]')
+                body_lines.append(f'#linebreak()#block(inset: (left: 1em))[_{transcription}_]')
             elif msg.attachment_type == "video":
-                lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
-                lines.append(f'#text(weight: "bold")[{sender}]: #text(fill: purple)[\\[Video\\]]')
+                body_lines.append(': #text(fill: purple)[\\[Video\\]]')
                 if msg.transcription:
                     transcription = escape(msg.transcription)
-                    lines.append(f'#block(inset: (left: 1em))[_{transcription}_]')
-                lines.append('')
+                    body_lines.append(f'#linebreak()#block(inset: (left: 1em))[_{transcription}_]')
             elif msg.attachment_type == "image":
-                lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
-                lines.append(f'#text(weight: "bold")[{sender}]: #text(fill: green)[\\[Image\\]]')
-                lines.append('')
+                body_lines.append(': #text(fill: green)[\\[Image\\]]')
+                img_path = None
+                if media_rel and msg.attachment_name:
+                    img_path = f'{media_rel}/{msg.attachment_name}'
+                    full_check = media_dir / msg.attachment_name
+                    if full_check.exists():
+                        body_lines.append(
+                            f'#linebreak()#image("{img_path}", width: 40%)'
+                        )
             else:
-                lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
-                lines.append(f'#text(weight: "bold")[{sender}]: #text(fill: orange)[\\[Attachment\\]]')
-                lines.append('')
+                body_lines.append(': #text(fill: orange)[\\[Attachment\\]]')
         else:
             content = escape(msg.content)
-            lines.append(f'#text(size: 9pt, fill: gray)[{timestamp}]')
-            lines.append(f'#text(weight: "bold")[{sender}]: {content}')
-            lines.append('')
+            body_lines.append(f': {content}')
+
+        alignment = "right" if msg.sender == first_participant else "left"
+        lines.append(
+            f'#align({alignment})[#block(fill: rgb("{bubble_color}"), radius: 6pt, inset: 8pt, width: 80%)[#set align(left);' +
+            "".join(body_lines) + ']]'
+        )
+        lines.append('')
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with open(output_path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
-
-
-def generate_pdf(typst_path: Path, pdf_path: Path) -> bool:
+def generate_pdf(typst_path: Path, pdf_path: Path, root_dir: Path | None = None) -> bool:
     """Compile Typst file to PDF."""
     try:
+        cmd = ["typst", "compile"]
+        if root_dir is not None:
+            cmd += ["--root", str(root_dir)]
+        cmd += [str(typst_path), str(pdf_path)]
         result = subprocess.run(
-            ["typst", "compile", str(typst_path), str(pdf_path)],
+            cmd,
             capture_output=True,
-            text=True
+            text=True,
+            encoding="utf-8",
+            errors="replace"
         )
         if result.returncode != 0:
             return False
@@ -546,7 +571,7 @@ def generate_html_chat(export: ChatExport, output_path: Path, media_dir: Path) -
     for i, p in enumerate(sorted(export.participants)):
         participant_colors[p] = colors[i % len(colors)]
 
-    media_rel = os.path.relpath(media_dir, output_path.parent)
+    media_rel = "extracted"
 
     messages_html = []
     for msg in export.messages:

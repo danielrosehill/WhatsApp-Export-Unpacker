@@ -221,7 +221,7 @@ def process():
                 'type': 'typst'
             })
 
-            if generate_pdf(typst_path, pdf_path):
+            if generate_pdf(typst_path, pdf_path, root_dir=output_dir.parent):
                 generated_files.append({
                     'name': 'chat.pdf',
                     'path': 'elements/chat.pdf',
@@ -267,7 +267,7 @@ def process():
         return jsonify({'error': str(e)}), 500
 
 
-@app.route('/preview/<job_id>')
+@app.route('/preview/<job_id>/')
 def preview(job_id):
     """Serve the generated HTML preview."""
     if job_id not in processing_jobs:
